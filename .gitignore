@@ -1,0 +1,34 @@
+# Nuxt
+.nuxt
+.output
+.data
+.nitro
+.cache
+dist
+
+# Node
+node_modules
+npm-debug.log*
+
+# Your grids and libraries (default data folder) and your local settings
+/data
+settings.local.json
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# Tests
+coverage
+
+# Claude Code local settings
+.claude/settings.local.json

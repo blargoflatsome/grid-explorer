@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "wilderness",
+      "name": "Wilderness",
+      "die": "d6",
+      "entries": [
+        { "range": { "min": 1, "max": 1 }, "encounterId": "fallen-tree" },
+        { "range": { "min": 2, "max": 2 }, "encounterId": "wolf-tracks" },
+        { "range": { "min": 3, "max": 3 }, "encounterId": "abandoned-camp" },
+        { "range": { "min": 4, "max": 4 }, "encounterId": "travelling-merchant" },
+        { "range": { "min": 5, "max": 5 }, "encounterId": "sudden-storm" },
+        { "range": { "min": 6, "max": 6 }, "encounterId": "wolf-pack" }
+      ],
+      "links": []
+    }
+  ]
+}

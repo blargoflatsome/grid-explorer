@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "wolf",
+      "name": "Wolf",
+      "letters": "W",
+      "color": "#6b6b6b",
+      "maxCount": 4,
+      "leavesTrail": true,
+      "nearDistance": 1,
+      "clues": {
+        "onSquare": {
+          "success": "Fresh paw prints everywhere and a strong animal smell.",
+          "nearMiss": "Something has been here very recently."
+        },
+        "onTrail": {
+          "success": "Paw prints about {age} hours old, heading {direction}.",
+          "nearMiss": "Old animal tracks, hard to read."
+        },
+        "nearby": {
+          "success": "No tracks, but a howl carries from nearby.",
+          "nearMiss": "The woods are oddly quiet."
+        },
+        "nowhere": {
+          "success": "Nothing. This square looks safe.",
+          "nearMiss": "Nothing obvious."
+        }
+      },
+      "links": []
+    }
+  ]
+}

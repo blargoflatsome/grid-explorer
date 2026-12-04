@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "forest",
+      "name": "Forest",
+      "color": "#3f6b3a",
+      "description": "Dense trees and undergrowth.",
+      "links": []
+    },
+    {
+      "id": "plains",
+      "name": "Plains",
+      "color": "#b9b46a",
+      "description": "Open grassland with long sight lines.",
+      "links": []
+    },
+    {
+      "id": "hills",
+      "name": "Hills",
+      "color": "#8a7a5a",
+      "description": "Rolling high ground.",
+      "links": []
+    },
+    {
+      "id": "swamp",
+      "name": "Swamp",
+      "color": "#55654a",
+      "description": "Wet, slow ground and standing water.",
+      "links": []
+    },
+    {
+      "id": "river",
+      "name": "River",
+      "color": "#4a78a8",
+      "description": "Moving water.",
+      "trackingNote": "The current may have washed the trail away.",
+      "links": []
+    },
+    {
+      "id": "road",
+      "name": "Road",
+      "color": "#a88a62",
+      "description": "A travelled road.",
+      "links": []
+    },
+    {
+      "id": "ruins",
+      "name": "Ruins",
+      "color": "#7d7470",
+      "description": "Broken walls and old stone.",
+      "links": []
+    },
+    {
+      "id": "camp",
+      "name": "Camp",
+      "color": "#b5763a",
+      "description": "A place where people stop for the night.",
+      "links": []
+    }
+  ]
+}

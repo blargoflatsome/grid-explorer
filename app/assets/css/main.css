@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+@theme {
+  /* Serif text throughout, as in the parchment look of the spec. */
+  --font-sans: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+}

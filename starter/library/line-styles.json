@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "road",
+      "name": "Road",
+      "color": "#7a5230",
+      "width": 4,
+      "pattern": "solid",
+      "note": "Tracks from other travelers can muddy a near-miss result here."
+    },
+    { "id": "foot-path", "name": "Foot path", "color": "#7a5230", "width": 2, "pattern": "dashed" },
+    { "id": "river", "name": "River", "color": "#3b6ea5", "width": 8, "pattern": "solid" },
+    {
+      "id": "blood-trail",
+      "name": "Blood trail",
+      "color": "#a3262a",
+      "width": 3,
+      "pattern": "dotted"
+    }
+  ]
+}

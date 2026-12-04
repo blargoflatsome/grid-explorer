@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "fallen-tree",
+      "title": "Fallen tree",
+      "description": "A fallen tree blocks the way.",
+      "links": []
+    },
+    {
+      "id": "wolf-tracks",
+      "title": "Wolf tracks",
+      "description": "Fresh paw prints in the mud.",
+      "monsterTypeId": "wolf",
+      "links": []
+    },
+    {
+      "id": "abandoned-camp",
+      "title": "Abandoned camp",
+      "description": "A cold fire pit and a torn bedroll.",
+      "links": []
+    },
+    {
+      "id": "travelling-merchant",
+      "title": "Travelling merchant",
+      "description": "A merchant with a mule, heading the other way.",
+      "links": []
+    },
+    {
+      "id": "sudden-storm",
+      "title": "Sudden storm",
+      "description": "Heavy rain for the next hour.",
+      "links": []
+    },
+    {
+      "id": "wolf-pack",
+      "title": "Wolf pack",
+      "description": "Wolves close in.",
+      "monsterTypeId": "wolf",
+      "links": []
+    }
+  ]
+}
