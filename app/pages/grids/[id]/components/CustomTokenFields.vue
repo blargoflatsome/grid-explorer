@@ -10,6 +10,7 @@
       <input
         v-model="state.color"
         type="color"
+        aria-label="Color"
         class="border-default h-9 w-full cursor-pointer rounded-md border bg-transparent"
       />
     </UFormField>

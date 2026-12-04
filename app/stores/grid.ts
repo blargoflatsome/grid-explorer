@@ -3,13 +3,22 @@ import {
   PARTY_TOKEN_ID,
   ROLL_HISTORY_LIMIT,
   tokenSchema,
+  type Clock,
   type Grid,
   type RollRecord,
   type Square,
+  type TimedEvent,
   type Token,
 } from '#shared/schemas/grid'
-import { moveToken as moved, nextMonsterNumber, stampTrail } from '#shared/utils/tokens'
-import { resizeSquares, resizeTokens, type GridEdge } from '#shared/utils/resize'
+import { advanceClock, rewindClock, withClockSettings } from '#shared/utils/clock'
+import { moveToken as moved, nextMonsterNumber, stampTrail, tokenLook } from '#shared/utils/tokens'
+import {
+  resizeLog,
+  resizeSquares,
+  resizeTimedEvents,
+  resizeTokens,
+  type GridEdge,
+} from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
 
 /** How long after the last change the grid is saved. */
@@ -143,8 +152,12 @@ export const useGridStore = defineStore('grid', () => {
     const result = resizeSquares(g.squares, g, edge, count)
     if (!result) return false
     record(g)
-    const tokens = resizeTokens(g.tokens, g, edge, count)
-    Object.assign(g, result.size, { squares: result.squares, tokens })
+    Object.assign(g, result.size, {
+      squares: result.squares,
+      tokens: resizeTokens(g.tokens, g, edge, count),
+      timedEvents: resizeTimedEvents(g.timedEvents, g, edge, count),
+      log: resizeLog(g.log, g, edge, count),
+    })
     scheduleSave()
     return true
   }
@@ -198,9 +211,16 @@ export const useGridStore = defineStore('grid', () => {
     return addToken({ id: `custom-${Date.now().toString(36)}`, kind: 'custom', ...fields, square })
   }
 
+  /** Removes a token and the timed events tied to it. */
   function removeToken(id: string): void {
     const g = grid.value
-    if (g) setTokens(g.tokens.filter((t) => t.id !== id))
+    if (!g || !token(id)) return
+    record(g)
+    g.tokens = g.tokens.filter((t) => t.id !== id)
+    g.timedEvents = g.timedEvents.filter(
+      (e) => !(e.target.kind === 'token' && e.target.tokenId === id),
+    )
+    scheduleSave()
   }
 
   /** Moves a token, stamping the move (and its trail, if its type leaves one) with the clock. */
@@ -228,7 +248,52 @@ export const useGridStore = defineStore('grid', () => {
     const g = grid.value
     if (!g) return
     record(g)
-    g.rolls = [...g.rolls, { ...roll, at: new Date().toISOString() }].slice(-ROLL_HISTORY_LIMIT)
+    const stamped = { ...roll, at: new Date().toISOString(), step: g.clock.current }
+    g.rolls = [...g.rolls, stamped].slice(-ROLL_HISTORY_LIMIT)
+    scheduleSave()
+  }
+
+  // The session clock.
+
+  /**
+   * Steps the clock one on (logging the step it leaves) or one back (undoing token moves made
+   * at the step it leaves). Returns false at either end.
+   */
+  function stepClock(delta: 1 | -1): boolean {
+    const g = grid.value
+    if (!g) return false
+    const types = useLibraryStore().monsterById
+    const next = delta > 0 ? advanceClock(g, (t) => tokenLook(t, types).name) : rewindClock(g)
+    if (!next) return false
+    record(g)
+    Object.assign(g, next)
+    scheduleSave()
+    return true
+  }
+
+  function setClockSettings(settings: Pick<Clock, 'unit' | 'length' | 'deadline'>): void {
+    const g = grid.value
+    if (!g) return
+    const clock = withClockSettings(g.clock, settings)
+    if (JSON.stringify(clock) === JSON.stringify(g.clock)) return
+    record(g)
+    g.clock = clock
+    scheduleSave()
+  }
+
+  function addTimedEvent(fields: Omit<TimedEvent, 'id'>): void {
+    const g = grid.value
+    if (!g) return
+    record(g)
+    g.timedEvents = [...g.timedEvents, { ...fields, id: `event-${Date.now().toString(36)}` }]
+    scheduleSave()
+  }
+
+  function removeTimedEvent(id: string): void {
+    const g = grid.value
+    if (!g) return
+    record(g)
+    g.timedEvents = g.timedEvents.filter((e) => e.id !== id)
     scheduleSave()
   }
 
@@ -299,6 +364,10 @@ export const useGridStore = defineStore('grid', () => {
     moveToken,
     extendTrail,
     addRoll,
+    stepClock,
+    setClockSettings,
+    addTimedEvent,
+    removeTimedEvent,
     undo,
     redo,
     canUndo,

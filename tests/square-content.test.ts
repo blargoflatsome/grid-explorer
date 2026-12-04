@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSquare, directionIsBlank, suggestDirectionLine } from '#shared/utils/square-content'
+import {
+  cleanSquare,
+  directionIsBlank,
+  squareReminders,
+  suggestDirectionLine,
+} from '#shared/utils/square-content'
 
 describe('directionIsBlank', () => {
   it('is blank with no text or only spaces', () => {
@@ -47,5 +52,23 @@ describe('suggestDirectionLine', () => {
     expect(suggestDirectionLine('north', { title: ' ', biomeName: 'Cursed Lake Shore' })).toBe(
       'To the north: the cursed lake shore',
     )
+  })
+})
+
+describe('squareReminders', () => {
+  const names = { encounter: (id: string) => `E:${id}`, table: (id: string) => `T:${id}` }
+
+  it('lists the encounters and table with the given reminder', () => {
+    const square = {
+      encounters: [
+        { encounterId: 'a', when: 'clockStep' as const },
+        { encounterId: 'b', when: 'entering' as const },
+        { encounterId: 'c' },
+      ],
+      encounterTable: { tableId: 't', when: 'clockStep' as const },
+    }
+    expect(squareReminders(square, 'clockStep', names)).toEqual(['E:a', 'Roll on T:t'])
+    expect(squareReminders(square, 'entering', names)).toEqual(['E:b'])
+    expect(squareReminders({}, 'always', names)).toEqual([])
   })
 })

@@ -140,6 +140,13 @@
       </div>
     </section>
 
+    <TimedEventList
+      v-if="hasEvents"
+      :targets="eventTargets"
+      :editable="false"
+      heading-id="run-events-heading"
+    />
+
     <SquareNotes :label="label" />
 
     <section v-if="square.links?.length" aria-labelledby="run-links-heading" class="space-y-2">
@@ -163,13 +170,15 @@
 </template>
 
 <script setup lang="ts">
-import { directionSchema, type EncounterWhen } from '#shared/schemas/grid'
+import { directionSchema, type EncounterWhen, type TimedEventTarget } from '#shared/schemas/grid'
+import { timedEventIsFor } from '#shared/utils/clock'
 import type { Die } from '#shared/schemas/library'
 import { MARKERS } from '#shared/utils/markers'
 import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
 import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
 import SquareNotes from './SquareNotes.vue'
+import TimedEventList from './TimedEventList.vue'
 
 const props = defineProps<{ label: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -181,6 +190,15 @@ const library = useLibraryStore()
 
 const square = computed(() => gridStore.square(props.label))
 const biome = computed(() => library.biomeById.get(square.value.biomeId))
+const eventTargets = computed<TimedEventTarget[]>(() => [
+  { kind: 'square', square: props.label },
+  { kind: 'biome', biomeId: square.value.biomeId },
+])
+const hasEvents = computed(() =>
+  (gridStore.grid?.timedEvents ?? []).some((e) =>
+    timedEventIsFor(e, { square: props.label, biomeId: square.value.biomeId }),
+  ),
+)
 const markerLabel = computed(() => (square.value.marker ? MARKERS[square.value.marker].label : ''))
 const table = computed(() => {
   const id = square.value.encounterTable?.tableId

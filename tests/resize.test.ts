@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { labelsAtEdge, movedLabel, resizedSize, resizeSquares } from '#shared/utils/resize'
+import {
+  labelsAtEdge,
+  movedLabel,
+  resizedSize,
+  resizeLog,
+  resizeSquares,
+  resizeTimedEvents,
+} from '#shared/utils/resize'
 import { MAX_COLUMNS, MAX_ROWS } from '#shared/utils/squares'
 
 const size = { columns: 3, rows: 2 }
@@ -71,5 +78,30 @@ describe('resizeSquares', () => {
 
   it('returns undefined when the size is out of limits', () => {
     expect(resizeSquares(squares, { columns: 1, rows: 1 }, 'right', -1)).toBeUndefined()
+  })
+})
+
+describe('resizeTimedEvents', () => {
+  it('moves square events and drops those on removed squares', () => {
+    const events = [
+      { id: '1', step: 1, note: 'a', target: { kind: 'square' as const, square: 'A1' } },
+      { id: '2', step: 1, note: 'b', target: { kind: 'square' as const, square: 'B1' } },
+      { id: '3', step: 1, note: 'c', target: { kind: 'biome' as const, biomeId: 'river' } },
+    ]
+    const moved = resizeTimedEvents(events, { columns: 3, rows: 3 }, 'left', -1)
+    expect(moved.map((e) => e.target)).toEqual([
+      { kind: 'square', square: 'A1' },
+      { kind: 'biome', biomeId: 'river' },
+    ])
+  })
+})
+
+describe('resizeLog', () => {
+  it('moves logged positions with their squares', () => {
+    const log = [
+      { step: 0, rolls: [], positions: [{ tokenId: 'p', name: 'P', square: 'A1', hidden: false }] },
+    ]
+    expect(resizeLog(log, { columns: 3, rows: 3 }, 'top', 1)[0]?.positions[0]?.square).toBe('A2')
+    expect(resizeLog(log, { columns: 3, rows: 3 }, 'left', -1)[0]?.positions).toEqual([])
   })
 })

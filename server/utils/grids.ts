@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   GRID_FILE_VERSION,
   gridIdSchema,
-  clockSchema,
   gridSchema,
   upgradeGridFile,
   type Grid,
@@ -49,21 +48,24 @@ export async function trashGrid(id: string): Promise<boolean> {
   return moveToTrash(gridPath(id))
 }
 
-/** A new grid with a free id made from its name. */
-export async function createGrid(fields: NewGrid, squares: Grid['squares'] = {}): Promise<Grid> {
+/**
+ * A new grid with a free id made from its name. `prep` carries what a copy keeps from the
+ * grid it copies; everything else starts from the format's defaults.
+ */
+export async function createGrid(
+  fields: NewGrid,
+  prep: Partial<Omit<Grid, keyof NewGrid | 'version' | 'id' | 'createdAt' | 'updatedAt'>> = {},
+): Promise<Grid> {
   const id = uniqueSlug(slugify(fields.name), await listGridIds())
   const now = new Date().toISOString()
-  const grid: Grid = {
+  const grid = gridSchema.parse({
+    ...prep,
     ...fields,
     version: GRID_FILE_VERSION,
     id,
     createdAt: now,
     updatedAt: now,
-    squares,
-    rolls: [],
-    clock: clockSchema.parse({}),
-    tokens: [],
-  }
+  })
   await saveGrid(grid)
   return grid
 }

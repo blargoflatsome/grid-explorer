@@ -42,6 +42,8 @@
 
     <SquareEncounters :label="label" />
 
+    <TimedEventList :targets="eventTargets" editable heading-id="square-events-heading" />
+
     <SquareDirections :label="label" />
 
     <SquareNotes :label="label" />
@@ -51,13 +53,14 @@
 </template>
 
 <script setup lang="ts">
-import type { Marker, Square } from '#shared/schemas/grid'
+import type { Marker, Square, TimedEventTarget } from '#shared/schemas/grid'
 import { useSquareMenus } from '../composables/useSquareMenus'
 import { NONE } from '../utils/labels'
 import SquareDirections from './SquareDirections.vue'
 import SquareEncounters from './SquareEncounters.vue'
 import SquareLinks from './SquareLinks.vue'
 import SquareNotes from './SquareNotes.vue'
+import TimedEventList from './TimedEventList.vue'
 
 const props = defineProps<{ label: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -71,6 +74,10 @@ const { biomeItems, markerItems } = useSquareMenus()
 
 const square = computed(() => gridStore.square(props.label))
 const biome = computed(() => library.biomeById.get(square.value.biomeId))
+const eventTargets = computed<TimedEventTarget[]>(() => [
+  { kind: 'square', square: props.label },
+  { kind: 'biome', biomeId: square.value.biomeId },
+])
 
 /** A two-way binding to one text field of the square. */
 function textField(key: 'title' | 'writeUp') {

@@ -1,4 +1,4 @@
-import type { Token } from '../schemas/grid'
+import type { LogEntry, TimedEvent, Token } from '../schemas/grid'
 import { MAX_COLUMNS, MAX_ROWS, parseSquareLabel, squareLabel } from './squares'
 
 /** An edge of the grid where rows or columns are added or removed. */
@@ -124,5 +124,35 @@ export function resizeTokens(
       return square ? [{ ...t, square }] : []
     }),
     plannedMove: token.plannedMove ? move(token.plannedMove) : undefined,
+  }))
+}
+
+/** Moves timed events on squares with a resize. Events on removed squares are dropped. */
+export function resizeTimedEvents(
+  events: readonly TimedEvent[],
+  size: GridSize,
+  edge: GridEdge,
+  count: number,
+): TimedEvent[] {
+  return events.flatMap((event) => {
+    if (event.target.kind !== 'square') return [event]
+    const square = movedLabel(event.target.square, size, edge, count)
+    return square ? [{ ...event, target: { kind: 'square' as const, square } }] : []
+  })
+}
+
+/** Moves the session log's positions with a resize. Positions on removed squares are dropped. */
+export function resizeLog(
+  log: readonly LogEntry[],
+  size: GridSize,
+  edge: GridEdge,
+  count: number,
+): LogEntry[] {
+  return log.map((entry) => ({
+    ...entry,
+    positions: entry.positions.flatMap((p) => {
+      const square = movedLabel(p.square, size, edge, count)
+      return square ? [{ ...p, square }] : []
+    }),
   }))
 }

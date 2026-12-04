@@ -105,6 +105,12 @@
       </ol>
     </section>
 
+    <TimedEventList
+      :targets="eventTargets"
+      :editable="mode === 'edit'"
+      heading-id="token-events-heading"
+    />
+
     <UForm
       v-if="mode === 'edit' && token.kind === 'custom'"
       :schema="customTokenSchema"
@@ -125,11 +131,17 @@
 
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { customTokenSchema, type CustomToken, type Token } from '#shared/schemas/grid'
+import {
+  customTokenSchema,
+  type CustomToken,
+  type TimedEventTarget,
+  type Token,
+} from '#shared/schemas/grid'
 import { countUnits, singularUnit, stepName } from '#shared/utils/clock'
 import { describeOffset, partyToken } from '#shared/utils/tokens'
 import { useTokens } from '../composables/useTokens'
 import CustomTokenFields from './CustomTokenFields.vue'
+import TimedEventList from './TimedEventList.vue'
 import TokenSwatch from './TokenSwatch.vue'
 
 export type TokenAction = 'move' | 'plan' | 'trail'
@@ -153,6 +165,7 @@ const leavesTrail = computed(
     token.value.kind === 'monster' &&
     library.monsterById.get(token.value.typeId ?? '')?.leavesTrail,
 )
+const eventTargets = computed<TimedEventTarget[]>(() => [{ kind: 'token', tokenId: props.tokenId }])
 const recentMoves = computed(() => [...token.value.history].reverse().slice(0, 8))
 
 const actionOptions = computed(() => [

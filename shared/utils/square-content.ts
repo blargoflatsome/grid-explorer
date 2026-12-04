@@ -1,4 +1,4 @@
-import type { Direction, DirectionText, Square } from '../schemas/grid'
+import type { Direction, DirectionText, EncounterWhen, Square } from '../schemas/grid'
 
 const isBlank = (text: string | undefined) => !text?.trim()
 
@@ -49,4 +49,23 @@ export function suggestDirectionLine(
 ): string {
   const what = next.title?.trim() || `the ${next.biomeName.toLowerCase()}`
   return `To the ${direction}: ${what}`
+}
+
+/**
+ * The reminders a square gives at one moment ("on entering", "at the end of a clock step
+ * here"): the titles of its encounters and a line for its table. The app never rolls for you.
+ */
+export function squareReminders(
+  square: Square,
+  when: EncounterWhen,
+  names: { encounter: (id: string) => string; table: (id: string) => string },
+): string[] {
+  return [
+    ...(square.encounters ?? [])
+      .filter((e) => e.when === when)
+      .map((e) => names.encounter(e.encounterId)),
+    ...(square.encounterTable?.when === when
+      ? [`Roll on ${names.table(square.encounterTable.tableId)}`]
+      : []),
+  ]
 }

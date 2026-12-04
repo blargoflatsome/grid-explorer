@@ -108,6 +108,9 @@
         </template>
       </div>
 
+      <SessionClock :clock="grid.clock" :editable="mode === 'edit'" @stepped="onStepped" />
+      <ClockAlerts :reminders="stepReminders" />
+
       <TokenBar
         :selected-id="selectedTokenId"
         :target-square="selection[0] ?? 'A1'"
@@ -181,9 +184,13 @@
 
 <script setup lang="ts">
 import { PARTY_TOKEN_ID } from '#shared/schemas/grid'
+import { squareReminders } from '#shared/utils/square-content'
+import { partyToken } from '#shared/utils/tokens'
 import type { GridEdge, GridSize } from '#shared/utils/resize'
 import GridMap from './components/GridMap.vue'
 import BulkPanel from './components/BulkPanel.vue'
+import ClockAlerts, { type StepReminders } from './components/ClockAlerts.vue'
+import SessionClock from './components/SessionClock.vue'
 import ResizeControls from './components/ResizeControls.vue'
 import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
@@ -278,17 +285,7 @@ function moveTo(id: string, label: string): void {
   const name = tokenById.value.get(id)?.name ?? 'Token'
   moveMessage.value = `${name} moved to ${label}`
   if (id !== PARTY_TOKEN_ID) return
-  const square = gridStore.square(label)
-  const reminders = [
-    ...(square.encounters ?? [])
-      .filter((e) => e.when === 'entering')
-      .map((e) => library.encounterById.get(e.encounterId)?.title ?? e.encounterId),
-    ...(square.encounterTable?.when === 'entering'
-      ? [
-          `Roll on ${library.encounterTableById.get(square.encounterTable.tableId)?.name ?? 'the table'}`,
-        ]
-      : []),
-  ]
+  const reminders = squareReminders(gridStore.square(label), 'entering', reminderNames)
   if (reminders.length) {
     toast.add({
       title: `The party entered ${label}`,
@@ -297,6 +294,26 @@ function moveTo(id: string, label: string): void {
       color: 'warning',
     })
   }
+}
+
+const reminderNames = {
+  encounter: (id: string) => library.encounterById.get(id)?.title ?? id,
+  table: (id: string) => library.encounterTableById.get(id)?.name ?? 'the table',
+}
+
+// The clock: when a step ends, the party's square gives its "end of a clock step" reminders.
+const stepReminders = ref<StepReminders>()
+
+function onStepped(delta: 1 | -1, left: number): void {
+  const party = partyToken(grid.value?.tokens ?? [])
+  stepReminders.value =
+    delta > 0 && party
+      ? {
+          step: left,
+          square: party.square,
+          items: squareReminders(gridStore.square(party.square), 'clockStep', reminderNames),
+        }
+      : undefined
 }
 
 // Paint mode: pick a biome, then click or drag across squares to paint them.

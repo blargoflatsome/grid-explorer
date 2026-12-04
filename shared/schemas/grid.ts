@@ -73,6 +73,8 @@ export const rollRecordSchema = z.object({
   title: z.string(),
   /** What came of it, such as "Wolf pack: Wolves close in." */
   result: z.string(),
+  /** The clock step it was made at. Rolls made before the clock existed have none. */
+  step: z.int().optional(),
 })
 
 /**
@@ -87,6 +89,36 @@ export const clockSchema = z.object({
   deadline: z
     .object({ label: z.string().trim().min(1).max(40), note: z.string().default('') })
     .optional(),
+})
+
+/** What a timed event is tied to: one square, every square of a biome, or a token. */
+export const timedEventTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('square'), square: squareKeySchema }),
+  z.object({ kind: z.literal('biome'), biomeId: z.string().min(1) }),
+  z.object({ kind: z.literal('token'), tokenId: z.string().min(1) }),
+])
+
+/** A note shown when the clock reaches a step, such as "Hour 6: a second wolf arrives at F1". */
+export const timedEventSchema = z.object({
+  id: z.string().min(1),
+  step: z.int().min(1).max(100),
+  note: z.string().trim().min(1, 'Write what happens').max(500),
+  target: timedEventTargetSchema,
+})
+
+/** Where a token was at the end of a clock step. The name is kept in case the token goes. */
+export const loggedPositionSchema = z.object({
+  tokenId: z.string().min(1),
+  name: z.string(),
+  square: squareKeySchema,
+  hidden: z.boolean().default(false),
+})
+
+/** The session log: one entry per finished clock step, oldest first. */
+export const logEntrySchema = z.object({
+  step: z.int().min(0),
+  positions: z.array(loggedPositionSchema).default([]),
+  rolls: z.array(rollRecordSchema).default([]),
 })
 
 /** The party token's id. A grid has at most one. */
@@ -154,6 +186,8 @@ export const gridSchema = newGridSchema.extend({
   rolls: z.array(rollRecordSchema).max(ROLL_HISTORY_LIMIT).default([]),
   clock: clockSchema.prefault({}),
   tokens: z.array(tokenSchema).default([]),
+  timedEvents: z.array(timedEventSchema).default([]),
+  log: z.array(logEntrySchema).default([]),
 })
 
 /** What the grid list shows. */
@@ -177,6 +211,10 @@ export type Marker = z.infer<typeof markerSchema>
 export type RollRecord = z.infer<typeof rollRecordSchema>
 export type Clock = z.infer<typeof clockSchema>
 export type Token = z.infer<typeof tokenSchema>
+export type TimedEvent = z.infer<typeof timedEventSchema>
+export type TimedEventTarget = z.infer<typeof timedEventTargetSchema>
+export type LogEntry = z.infer<typeof logEntrySchema>
+export type LoggedPosition = z.infer<typeof loggedPositionSchema>
 export type CustomToken = z.infer<typeof customTokenSchema>
 export type TokenKind = z.infer<typeof tokenKindSchema>
 export type TrailStep = z.infer<typeof trailStepSchema>
