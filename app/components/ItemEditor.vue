@@ -87,7 +87,7 @@
         <p v-if="blockedReason" class="text-muted text-sm">{{ blockedReason }}</p>
       </UForm>
     </section>
-    <p v-else class="text-muted">Pick a {{ noun }} to edit, or add a new one.</p>
+    <p v-else class="text-muted">Pick {{ aNoun }} to edit, or add a new one.</p>
 
     <UModal
       v-model:open="confirmingDelete"
@@ -168,6 +168,8 @@ defineSlots<{ fields(props: { editor: { draft: T } }): unknown }>()
 
 const uid = useId()
 const heading = computed(() => `h${props.level}`)
+/** "a biome", "an encounter". */
+const aNoun = computed(() => `${/^[aeiou]/i.test(props.noun) ? 'an' : 'a'} ${props.noun}`)
 
 /** A placeholder id so a new item passes the schema; the real one is made from its name. */
 const NEW_ID = 'new'
