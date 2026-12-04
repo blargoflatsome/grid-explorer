@@ -6,6 +6,7 @@ import {
   neighbourLabel,
   parseSquareLabel,
   squareLabel,
+  squaresBetween,
 } from '#shared/utils/squares'
 
 describe('square labels', () => {
@@ -48,5 +49,20 @@ describe('neighbourLabel', () => {
     expect(neighbourLabel('A1', 'west', 10, 10)).toBeUndefined()
     expect(neighbourLabel('J10', 'east', 10, 10)).toBeUndefined()
     expect(neighbourLabel('J10', 'south', 10, 10)).toBeUndefined()
+  })
+})
+
+describe('squaresBetween', () => {
+  it('gives the rectangle between two corners, in either order', () => {
+    expect(squaresBetween('B2', 'C3')).toEqual(['B2', 'C2', 'B3', 'C3'])
+    expect(squaresBetween('C3', 'B2')).toEqual(['B2', 'C2', 'B3', 'C3'])
+  })
+
+  it('gives one square when both corners are the same', () => {
+    expect(squaresBetween('D4', 'D4')).toEqual(['D4'])
+  })
+
+  it('gives nothing for a bad label', () => {
+    expect(squaresBetween('D4', 'nope')).toEqual([])
   })
 })

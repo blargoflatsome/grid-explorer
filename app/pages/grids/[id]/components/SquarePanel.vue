@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import type { Marker, Square } from '#shared/schemas/grid'
-import { MARKERS } from '#shared/utils/markers'
+import { useSquareMenus } from '../composables/useSquareMenus'
 import { NONE } from '../utils/labels'
 import SquareDirections from './SquareDirections.vue'
 import SquareEncounters from './SquareEncounters.vue'
@@ -71,6 +71,7 @@ const headingId = 'square-panel-heading'
 
 const gridStore = useGridStore()
 const library = useLibraryStore()
+const { biomeItems, markerItems } = useSquareMenus()
 
 const square = computed(() => gridStore.square(props.label))
 const biome = computed(() => library.biomeById.get(square.value.biomeId))
@@ -90,7 +91,6 @@ const biomeId = computed({
   get: () => square.value.biomeId,
   set: (value: string) => gridStore.updateSquare(props.label, { biomeId: value }),
 })
-const biomeItems = computed(() => library.biomes.map((b) => ({ label: b.name, value: b.id })))
 
 const marker = computed({
   get: () => square.value.marker ?? NONE,
@@ -99,8 +99,4 @@ const marker = computed({
       marker: value === NONE ? undefined : (value as Marker),
     } satisfies Partial<Square>),
 })
-const markerItems = [
-  { label: 'None', value: NONE },
-  ...Object.entries(MARKERS).map(([value, m]) => ({ label: `${m.symbol}  ${m.label}`, value })),
-]
 </script>

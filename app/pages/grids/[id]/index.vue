@@ -39,23 +39,54 @@
         class="mb-6"
       />
 
+      <div class="mb-4 flex flex-wrap items-center gap-3" role="toolbar" aria-label="Map tools">
+        <UButton
+          icon="i-lucide-paintbrush"
+          :color="painting ? 'primary' : 'neutral'"
+          :variant="painting ? 'solid' : 'outline'"
+          :aria-pressed="painting"
+          @click="togglePainting"
+        >
+          Paint biomes
+        </UButton>
+        <UFormField
+          v-if="painting"
+          label="Paint with"
+          orientation="horizontal"
+          class="items-center"
+        >
+          <USelect v-model="paintBiomeId" :items="biomeItems" class="w-48" />
+        </UFormField>
+      </div>
+
       <div class="flex items-start gap-6">
         <GridMap
           ref="map"
-          v-model:selected="selected"
+          v-model:selection="selection"
           :grid="grid"
           :biome-by-id="library.biomeById"
+          :painting="painting"
           class="min-w-0 flex-1"
+          @paint="paint"
         />
 
         <aside
           aria-label="Square details"
           class="border-default sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto rounded-lg border p-4"
         >
-          <SquarePanel v-if="selected" :key="selected" :label="selected" @close="closePanel" />
+          <p v-if="painting" class="text-muted">
+            Painting with {{ library.biomeById.get(paintBiomeId)?.name }}. Turn off Paint biomes to
+            open squares again.
+          </p>
+          <SquarePanel
+            v-else-if="selection.length === 1"
+            :key="selection[0]"
+            :label="selection[0]!"
+            @close="closePanel"
+          />
+          <BulkPanel v-else-if="selection.length > 1" :labels="selection" @close="closePanel" />
           <p v-else class="text-muted">
-            Pick a square to see and edit what's there. Run mode and editing many squares at once
-            come next.
+            Pick a square to see and edit what's there, or several to change them together.
           </p>
         </aside>
       </div>
@@ -65,7 +96,9 @@
 
 <script setup lang="ts">
 import GridMap from './components/GridMap.vue'
+import BulkPanel from './components/BulkPanel.vue'
 import SquarePanel from './components/SquarePanel.vue'
+import { useSquareMenus } from './composables/useSquareMenus'
 
 const route = useRoute()
 const gridStore = useGridStore()
@@ -73,8 +106,9 @@ const library = useLibraryStore()
 
 const grid = computed(() => gridStore.grid)
 const loadError = ref('')
-const selected = ref<string>()
+const selection = ref<string[]>([])
 const map = useTemplateRef('map')
+const { biomeItems } = useSquareMenus()
 
 try {
   await Promise.all([
@@ -87,9 +121,30 @@ try {
 }
 
 function closePanel(): void {
-  const label = selected.value
-  selected.value = undefined
+  const label = selection.value[0]
+  selection.value = []
   if (label) nextTick(() => map.value?.focusSquare(label))
+}
+
+// Paint mode: pick a biome, then click or drag across squares to paint them.
+const painting = ref(false)
+const paintBiomeId = ref('')
+
+function togglePainting(): void {
+  painting.value = !painting.value
+  if (!painting.value) return
+  selection.value = []
+  // Start with a biome other than the grid's default, so the first stroke shows.
+  paintBiomeId.value ||=
+    library.biomes.find((b) => b.id !== grid.value?.defaultBiomeId)?.id ??
+    library.biomes[0]?.id ??
+    ''
+}
+
+function paint(label: string): void {
+  if (paintBiomeId.value && gridStore.square(label).biomeId !== paintBiomeId.value) {
+    gridStore.updateSquare(label, { biomeId: paintBiomeId.value })
+  }
 }
 
 const saveStatus = computed(() => {

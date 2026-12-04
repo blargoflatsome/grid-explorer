@@ -4,7 +4,7 @@ A GM tool for building and running travel and hunting maps for tabletop games. I
 
 Grid Explorer was built for the Catacombs of Despair campaign, but it works for any game.
 
-> **Status:** in progress. You can make, copy, rename and delete grids, and edit each square (biome, title, marker, write-up, encounters, exploring directions, notes and links). Edits save automatically. Bulk editing, Run mode and the rest are still to come.
+> **Status:** in progress. You can make, copy, rename and delete grids, and edit each square (biome, title, marker, write-up, encounters, exploring directions, notes and links). Select several squares to change them together, or paint biomes across the grid. Edits save automatically. Run mode and the rest are still to come.
 
 ## What it does (planned)
 

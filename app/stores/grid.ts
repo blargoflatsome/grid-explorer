@@ -33,11 +33,29 @@ export const useGridStore = defineStore('grid', () => {
 
   /** Changes some fields of a square. Blank fields are dropped so the file stays small. */
   function updateSquare(label: string, changes: Partial<Square>): void {
+    updateSquares([label], changes)
+  }
+
+  /**
+   * Changes several squares at once, with one save. Pass a function to work out
+   * the changes from each square's current content.
+   */
+  function updateSquares(
+    labels: string[],
+    changes: Partial<Square> | ((current: Square & { biomeId: string }) => Partial<Square>),
+  ): void {
     const g = grid.value
-    if (!g) return
-    const next = cleanSquare({ ...g.squares[label], ...changes }, g.defaultBiomeId)
-    if (next) g.squares[label] = next
-    else g.squares = Object.fromEntries(Object.entries(g.squares).filter(([key]) => key !== label))
+    if (!g || !labels.length) return
+    const squares = { ...g.squares }
+    for (const label of labels) {
+      const patch = typeof changes === 'function' ? changes(square(label)) : changes
+      const next = cleanSquare({ ...squares[label], ...patch }, g.defaultBiomeId)
+      if (next) squares[label] = next
+      else squares[label] = {}
+    }
+    g.squares = Object.fromEntries(
+      Object.entries(squares).filter(([, value]) => Object.keys(value).length),
+    )
     scheduleSave()
   }
 
@@ -97,6 +115,7 @@ export const useGridStore = defineStore('grid', () => {
     load,
     square,
     updateSquare,
+    updateSquares,
     save,
     flush,
   }

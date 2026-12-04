@@ -50,3 +50,21 @@ export function neighbourLabel(
   if (column < 0 || row < 0 || column >= columns || row >= rows) return undefined
   return squareLabel(column, row)
 }
+
+/** Every square in the rectangle with two squares as opposite corners, row by row. */
+export function squaresBetween(from: string, to: string): string[] {
+  const a = parseSquareLabel(from)
+  const b = parseSquareLabel(to)
+  if (!a || !b) return []
+  const labels: string[] = []
+  for (let row = Math.min(a.row, b.row); row <= Math.max(a.row, b.row); row++) {
+    for (
+      let column = Math.min(a.column, b.column);
+      column <= Math.max(a.column, b.column);
+      column++
+    ) {
+      labels.push(squareLabel(column, row))
+    }
+  }
+  return labels
+}

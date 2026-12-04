@@ -1,7 +1,14 @@
 <template>
   <figure>
     <p id="grid-map-help" class="text-muted mb-2 text-sm">
-      Click a square, or use the arrow keys and press Enter, to open it.
+      <template v-if="painting">
+        Click or drag across squares to paint them. With the keyboard, use the arrow keys and press
+        Enter.
+      </template>
+      <template v-else>
+        Click a square, or use the arrow keys and press Enter, to open it. To pick several,
+        Shift-click, drag, or hold Shift with the arrow keys.
+      </template>
     </p>
     <div class="overflow-auto">
       <svg
@@ -11,7 +18,11 @@
         role="group"
         :aria-label="`Map of ${grid.name}: ${grid.columns} columns by ${grid.rows} rows`"
         aria-describedby="grid-map-help"
-        class="font-sans"
+        class="font-sans select-none"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="dragging = undefined"
       >
         <!-- Column letters and row numbers -->
         <text
@@ -44,9 +55,9 @@
           role="button"
           :tabindex="square.label === active ? 0 : -1"
           :aria-label="square.ariaLabel"
-          :aria-current="square.label === selected ? 'true' : undefined"
-          class="group cursor-pointer outline-none"
-          @click="choose(square.label)"
+          :aria-pressed="selectedSet.has(square.label)"
+          class="group outline-none"
+          :class="painting ? 'cursor-crosshair' : 'cursor-pointer'"
           @focus="active = square.label"
           @keydown="onKeydown($event, square)"
         >
@@ -90,7 +101,7 @@
           />
 
           <!-- Selected square: a thick double border, so it shows on any biome color. -->
-          <template v-if="square.label === selected">
+          <template v-if="selectedSet.has(square.label)">
             <rect
               :x="square.x + 2"
               :y="square.y + 2"
@@ -153,10 +164,17 @@ import { MARKERS } from '#shared/utils/markers'
 import { readableTextColor } from '../utils/color'
 import { shorten } from '../utils/text'
 
-const props = defineProps<{ grid: Grid; biomeById: Map<string, Biome> }>()
+const props = defineProps<{
+  grid: Grid
+  biomeById: Map<string, Biome>
+  /** Paint mode: clicks and drags paint squares instead of selecting them. */
+  painting?: boolean
+}>()
+const emit = defineEmits<{ paint: [label: string] }>()
 
-/** The square whose panel is open. */
-const selected = defineModel<string>('selected')
+/** The selected squares. One opens its panel; several open the bulk panel. */
+const selection = defineModel<string[]>('selection', { required: true })
+const selectedSet = computed(() => new Set(selection.value))
 
 /** Square size in px: room for the label, marker, a short title and tokens. Wide grids scroll. */
 const SQUARE = 64
@@ -222,10 +240,10 @@ const squares = computed(() => {
   return list
 })
 
-/** The square that takes Tab focus: the selected one, else A1. */
-const active = ref(selected.value ?? 'A1')
-watch(selected, (label) => {
-  if (label) active.value = label
+/** The square that takes Tab focus: the last one picked, else A1. */
+const active = ref(selection.value[0] ?? 'A1')
+watch(selection, (labels) => {
+  if (labels.length === 1) active.value = labels[0]!
 })
 
 const squareEls = new Map<string, SVGGElement>()
@@ -234,17 +252,103 @@ function setSquareRef(label: string, el: Element | ComponentPublicInstance | nul
   else squareEls.delete(label)
 }
 
-function choose(label: string): void {
-  active.value = label
-  selected.value = label
-}
-
 /** Moves keyboard focus to a square. Used by the page to return focus after the panel closes. */
 function focusSquare(label: string): void {
   active.value = label
   squareEls.get(label)?.focus()
 }
 defineExpose({ focusSquare })
+
+/** Adds a square to the selection, or takes it out if it is already in. */
+function toggle(label: string): void {
+  selection.value = selectedSet.value.has(label)
+    ? selection.value.filter((l) => l !== label)
+    : [...selection.value, label]
+}
+
+/** Adds squares to a selection without doubling any. */
+const union = (base: string[], more: string[]) => [...new Set([...base, ...more])]
+
+// Mouse: a click picks one square, Shift-click adds or removes one, a drag picks a rectangle
+// (added to the selection when Shift is held). In paint mode every square touched is painted.
+const dragging = ref<{
+  anchor: string
+  last: string
+  moved: boolean
+  base: string[]
+  /** Where the pointer last was, so a fast paint stroke can fill the squares in between. */
+  x: number
+  y: number
+}>()
+
+function labelAt(event: PointerEvent, x = event.clientX, y = event.clientY): string | undefined {
+  const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
+  const column = Math.floor((x - box.left - GUTTER) / SQUARE)
+  const row = Math.floor((y - box.top - GUTTER) / SQUARE)
+  if (column < 0 || row < 0 || column >= props.grid.columns || row >= props.grid.rows) {
+    return undefined
+  }
+  return squareLabel(column, row)
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (event.button !== 0) return
+  const label = labelAt(event)
+  if (!label) return
+  ;(event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId)
+  active.value = label
+  dragging.value = {
+    anchor: label,
+    last: label,
+    moved: false,
+    base: event.shiftKey ? selection.value : [],
+    x: event.clientX,
+    y: event.clientY,
+  }
+  if (props.painting) emit('paint', label)
+}
+
+function onPointerMove(event: PointerEvent): void {
+  const drag = dragging.value
+  if (!drag) return
+  if (props.painting) {
+    // Pointer moves arrive in jumps, so check points every quarter square along the stroke.
+    const steps = Math.ceil(
+      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) / (SQUARE / 4),
+    )
+    for (let i = 1; i <= steps; i++) {
+      const label = labelAt(
+        event,
+        drag.x + ((event.clientX - drag.x) * i) / steps,
+        drag.y + ((event.clientY - drag.y) * i) / steps,
+      )
+      if (!label || label === drag.last) continue
+      drag.last = label
+      drag.moved = true
+      emit('paint', label)
+    }
+    drag.x = event.clientX
+    drag.y = event.clientY
+    return
+  }
+  const label = labelAt(event)
+  if (!label || label === drag.last) return
+  drag.last = label
+  drag.moved = true
+  selection.value = union(drag.base, squaresBetween(drag.anchor, label))
+}
+
+function onPointerUp(event: PointerEvent): void {
+  const drag = dragging.value
+  dragging.value = undefined
+  if (!drag || props.painting || drag.moved) return
+  if (event.shiftKey) toggle(drag.anchor)
+  else selection.value = [drag.anchor]
+}
+
+// Keyboard: arrows move, Enter picks (or paints), Shift+Enter adds or removes one,
+// Shift+arrows pick a rectangle from where Shift was first held, Escape clears the selection.
+let keyboardAnchor: string | undefined
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -256,7 +360,15 @@ const ARROWS: Record<string, [number, number]> = {
 function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
-    choose(square.label)
+    if (props.painting) emit('paint', square.label)
+    else if (event.shiftKey) toggle(square.label)
+    else selection.value = [square.label]
+    keyboardAnchor = square.label
+    return
+  }
+  if (event.key === 'Escape' && selection.value.length) {
+    event.preventDefault()
+    selection.value = []
     return
   }
   const step = ARROWS[event.key]
@@ -264,7 +376,14 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   event.preventDefault()
   const column = Math.min(Math.max(square.column + step[0], 0), props.grid.columns - 1)
   const row = Math.min(Math.max(square.row + step[1], 0), props.grid.rows - 1)
-  focusSquare(squareLabel(column, row))
+  const next = squareLabel(column, row)
+  focusSquare(next)
+  if (event.shiftKey && !props.painting) {
+    keyboardAnchor ??= square.label
+    selection.value = squaresBetween(keyboardAnchor, next)
+  } else {
+    keyboardAnchor = undefined
+  }
 }
 
 const biomesUsed = computed(() => {

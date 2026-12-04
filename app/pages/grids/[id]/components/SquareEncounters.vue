@@ -48,12 +48,14 @@
 
 <script setup lang="ts">
 import type { EncounterWhen } from '#shared/schemas/grid'
+import { useSquareMenus } from '../composables/useSquareMenus'
 import { NONE, WHEN_LABELS } from '../utils/labels'
 
 const props = defineProps<{ label: string }>()
 
 const gridStore = useGridStore()
 const library = useLibraryStore()
+const { tableItems } = useSquareMenus()
 
 const square = computed(() => gridStore.square(props.label))
 
@@ -97,11 +99,6 @@ function setEncounterWhen(encounterId: string, value: string): void {
     ),
   })
 }
-
-const tableItems = computed(() => [
-  { label: 'None', value: NONE },
-  ...library.encounterTables.map((t) => ({ label: `${t.name} (${t.die})`, value: t.id })),
-])
 
 const tableId = computed({
   get: () => square.value.encounterTable?.tableId ?? NONE,
