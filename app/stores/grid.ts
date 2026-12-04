@@ -9,6 +9,7 @@ import {
   type Square,
   type TimedEvent,
   type Token,
+  type TrackingSettings,
 } from '#shared/schemas/grid'
 import { advanceClock, rewindClock, withClockSettings } from '#shared/utils/clock'
 import { moveToken as moved, nextMonsterNumber, stampTrail, tokenLook } from '#shared/utils/tokens'
@@ -281,6 +282,14 @@ export const useGridStore = defineStore('grid', () => {
     scheduleSave()
   }
 
+  function setTracking(settings: TrackingSettings): void {
+    const g = grid.value
+    if (!g || JSON.stringify(settings) === JSON.stringify(g.tracking)) return
+    record(g)
+    g.tracking = settings
+    scheduleSave()
+  }
+
   function addTimedEvent(fields: Omit<TimedEvent, 'id'>): void {
     const g = grid.value
     if (!g) return
@@ -366,6 +375,7 @@ export const useGridStore = defineStore('grid', () => {
     addRoll,
     stepClock,
     setClockSettings,
+    setTracking,
     addTimedEvent,
     removeTimedEvent,
     undo,

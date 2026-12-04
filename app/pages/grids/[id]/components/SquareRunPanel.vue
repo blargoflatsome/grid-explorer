@@ -127,6 +127,8 @@
       </UButton>
     </div>
 
+    <SquareTracking :label="label" :editable="false" heading-id="run-tracking-heading" />
+
     <section v-if="directions.length" aria-labelledby="run-directions-heading" class="space-y-3">
       <h3 id="run-directions-heading" class="text-lg font-semibold">Exploring</h3>
       <div v-for="direction in directions" :key="direction.label" class="space-y-1">
@@ -134,7 +136,7 @@
         <dl class="space-y-1 text-sm">
           <div v-for="tier in direction.tiers" :key="tier.label">
             <dt class="text-muted inline">{{ tier.label }}:</dt>
-            <dd class="inline whitespace-pre-line">{{ tier.text }}</dd>
+            <dd class="ms-1 inline whitespace-pre-line">{{ tier.text }}</dd>
           </div>
         </dl>
       </div>
@@ -178,6 +180,7 @@ import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
 import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
 import SquareNotes from './SquareNotes.vue'
+import SquareTracking from './SquareTracking.vue'
 import TimedEventList from './TimedEventList.vue'
 
 const props = defineProps<{ label: string }>()

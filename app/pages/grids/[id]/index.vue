@@ -86,6 +86,7 @@
             />
           </UTooltip>
         </div>
+        <TrackingSettings :settings="grid.tracking" :editable="mode === 'edit'" />
         <template v-if="mode === 'edit'">
           <ResizeControls :grid="grid" @resized="moveSelection" />
           <UButton
@@ -196,6 +197,7 @@ import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
 import SquareRunPanel from './components/SquareRunPanel.vue'
 import TokenBar from './components/TokenBar.vue'
+import TrackingSettings from './components/TrackingSettings.vue'
 import TokenPanel, { type TokenAction } from './components/TokenPanel.vue'
 import { useTokens } from './composables/useTokens'
 import { useSquareMenus } from './composables/useSquareMenus'

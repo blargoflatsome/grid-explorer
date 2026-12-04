@@ -1,10 +1,20 @@
-import type { Direction, DirectionText, EncounterWhen, Square } from '../schemas/grid'
+import type { Direction, DirectionText, EncounterWhen, Square, TierText } from '../schemas/grid'
 
 const isBlank = (text: string | undefined) => !text?.trim()
 
 /** True when a direction has no text in any tier. */
 export function directionIsBlank(text: DirectionText | undefined): boolean {
   return !text || (isBlank(text.success) && isBlank(text.nearMiss) && isBlank(text.failure))
+}
+
+/** Tier text with blank tiers left out, or undefined if every tier is blank. */
+function cleanTiers(text: TierText | undefined): TierText | undefined {
+  if (!text || directionIsBlank(text)) return undefined
+  const tiers: TierText = {}
+  for (const tier of ['success', 'nearMiss', 'failure'] as const) {
+    if (!isBlank(text[tier])) tiers[tier] = text[tier]
+  }
+  return tiers
 }
 
 /**
@@ -27,14 +37,12 @@ export function cleanSquare(square: Square, defaultBiomeId: string): Square | un
     Direction,
     DirectionText,
   ][]) {
-    if (directionIsBlank(text)) continue
-    const tiers: DirectionText = {}
-    for (const tier of ['success', 'nearMiss', 'failure'] as const) {
-      if (!isBlank(text[tier])) tiers[tier] = text[tier]
-    }
-    directions[direction] = tiers
+    const tiers = cleanTiers(text)
+    if (tiers) directions[direction] = tiers
   }
   if (Object.keys(directions).length) clean.directions = directions
+  const tracking = cleanTiers(square.tracking)
+  if (tracking) clean.tracking = tracking
 
   return Object.keys(clean).length ? clean : undefined
 }

@@ -32,12 +32,15 @@ export const markerSchema = z.enum(['encounter', 'interest', 'danger', 'blocked'
 
 export const directionSchema = z.enum(['north', 'east', 'south', 'west'])
 
-/** What the party learns exploring one direction, by check result. Blank tiers are left out. */
-export const directionTextSchema = z.object({
+/** Text for each check result: Success, Near miss and Failure. Blank tiers are left out. */
+export const tierTextSchema = z.object({
   success: z.string().optional(),
   nearMiss: z.string().optional(),
   failure: z.string().optional(),
 })
+
+/** What the party learns exploring one direction, by check result. */
+export const directionTextSchema = tierTextSchema
 
 /**
  * What is set on one square. Every field is optional and blank ones are left out,
@@ -60,6 +63,14 @@ export const squareSchema = z.object({
   notes: z.string().optional(),
   links: z.array(linkSchema).optional(),
   directions: z.partialRecord(directionSchema, directionTextSchema).optional(),
+  /** Tracking tiers this square replaces with its own text, such as a planted false lead. */
+  tracking: tierTextSchema.optional(),
+})
+
+/** The grid's tracking check: Success at the DC or higher, Near miss within the width below. */
+export const trackingSettingsSchema = z.object({
+  dc: z.int().min(1).max(40).default(13),
+  nearMissWidth: z.int().min(0).max(20).default(4),
 })
 
 /** How many rolls the grid keeps in its history. */
@@ -188,6 +199,7 @@ export const gridSchema = newGridSchema.extend({
   tokens: z.array(tokenSchema).default([]),
   timedEvents: z.array(timedEventSchema).default([]),
   log: z.array(logEntrySchema).default([]),
+  tracking: trackingSettingsSchema.prefault({}),
 })
 
 /** What the grid list shows. */
@@ -221,6 +233,8 @@ export type TrailStep = z.infer<typeof trailStepSchema>
 export type Move = z.infer<typeof moveSchema>
 export type Direction = z.infer<typeof directionSchema>
 export type DirectionText = z.infer<typeof directionTextSchema>
+export type TierText = z.infer<typeof tierTextSchema>
+export type TrackingSettings = z.infer<typeof trackingSettingsSchema>
 
 /** A grid file that could not be read, shown on the grid list so it is never silently lost. */
 export interface GridFileProblem {
