@@ -1,8 +1,8 @@
 // The one module that reads and writes files. Everything else goes through it,
 // so it can be swapped (for example for Tauri) without touching the rest of the app.
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { libraryKinds } from '#shared/schemas/library'
 
 const SETTINGS_FILE = 'settings.local.json'
@@ -58,6 +58,45 @@ export async function writeJson(relPath: string, data: unknown): Promise<void> {
   const temp = `${full}.tmp`
   await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
   await rename(temp, full)
+}
+
+/** A file-name-safe time stamp, such as 2026-12-04T02-09-37-123Z. */
+function timeStamp(): string {
+  return new Date().toISOString().replace(/[:.]/g, '-')
+}
+
+/**
+ * Writes a JSON file, first copying the current version to backups/<folder>/<name>/.
+ * Keeps the newest `keep` backups and removes older ones.
+ */
+export async function writeJsonWithBackup(
+  relPath: string,
+  data: unknown,
+  keep = 10,
+): Promise<void> {
+  const full = await dataPath(relPath)
+  if (existsSync(full)) {
+    const backupDir = await dataPath(join('backups', dirname(relPath), basename(relPath, '.json')))
+    await mkdir(backupDir, { recursive: true })
+    await copyFile(full, join(backupDir, `${timeStamp()}.json`))
+    const backups = (await readdir(backupDir)).filter((f) => f.endsWith('.json')).sort()
+    for (const old of backups.slice(0, Math.max(0, backups.length - keep))) {
+      await rm(join(backupDir, old))
+    }
+  }
+  await writeJson(relPath, data)
+}
+
+/** Moves a file to trash/ in the data folder instead of erasing it. Returns false if it was not there. */
+export async function moveToTrash(relPath: string): Promise<boolean> {
+  const full = await dataPath(relPath)
+  if (!existsSync(full)) return false
+  const target = await dataPath(
+    join('trash', dirname(relPath), `${basename(relPath, '.json')}-${timeStamp()}.json`),
+  )
+  await mkdir(dirname(target), { recursive: true })
+  await rename(full, target)
+  return true
 }
 
 /** Names of the .json files in a folder of the data folder, without the extension. */
