@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAX_COLUMNS, MAX_ROWS } from '../utils/squares'
+import { linkSchema } from './library'
 
 // One grid file: grids/<id>.json in the data folder.
 // Bump the version and add an upgrade step when the format changes.
@@ -11,9 +12,42 @@ export const gridIdSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Not 
 /** Chessboard label such as A1 or Z40. */
 export const squareKeySchema = z.string().regex(/^[A-Z][1-9]\d?$/, 'Not a square label')
 
-/** What is set on one square. Only squares that differ from the grid's defaults are stored. */
+/** When the app reminds you of an encounter or table on a square. It never rolls for you. */
+export const encounterWhenSchema = z.enum(['always', 'entering', 'clockStep'])
+
+/** Symbols that can be shown on a square. Labels and symbols are in shared/utils/markers.ts. */
+export const markerSchema = z.enum(['encounter', 'interest', 'danger', 'blocked'])
+
+export const directionSchema = z.enum(['north', 'east', 'south', 'west'])
+
+/** What the party learns exploring one direction, by check result. Blank tiers are left out. */
+export const directionTextSchema = z.object({
+  success: z.string().optional(),
+  nearMiss: z.string().optional(),
+  failure: z.string().optional(),
+})
+
+/**
+ * What is set on one square. Every field is optional and blank ones are left out,
+ * so only squares that differ from the grid's defaults are stored.
+ */
 export const squareSchema = z.object({
   biomeId: z.string().min(1).optional(),
+  /** Short name shown on the square. */
+  title: z.string().max(80).optional(),
+  writeUp: z.string().optional(),
+  marker: markerSchema.optional(),
+  /** Story options for this square: in Run mode you pick which one happens. */
+  encounters: z
+    .array(z.object({ encounterId: z.string().min(1), when: encounterWhenSchema.optional() }))
+    .optional(),
+  encounterTable: z
+    .object({ tableId: z.string().min(1), when: encounterWhenSchema.optional() })
+    .optional(),
+  /** DM-only notes, editable in both modes. */
+  notes: z.string().optional(),
+  links: z.array(linkSchema).optional(),
+  directions: z.partialRecord(directionSchema, directionTextSchema).optional(),
 })
 
 export const gridNameSchema = z.string().trim().min(1, 'Give the grid a name').max(80)
@@ -51,6 +85,10 @@ export type NewGrid = z.infer<typeof newGridSchema>
 export type Grid = z.infer<typeof gridSchema>
 export type GridSummary = z.infer<typeof gridSummarySchema>
 export type Square = z.infer<typeof squareSchema>
+export type EncounterWhen = z.infer<typeof encounterWhenSchema>
+export type Marker = z.infer<typeof markerSchema>
+export type Direction = z.infer<typeof directionSchema>
+export type DirectionText = z.infer<typeof directionTextSchema>
 
 /** A grid file that could not be read, shown on the grid list so it is never silently lost. */
 export interface GridFileProblem {

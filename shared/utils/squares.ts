@@ -17,3 +17,36 @@ export function squareLabel(column: number, row: number): string {
   }
   return `${columnLabel(column)}${row + 1}`
 }
+
+/** Zero-based column and row for a label such as B3, or undefined if it is not a square label. */
+export function parseSquareLabel(label: string): { column: number; row: number } | undefined {
+  const match = /^([A-Z])([1-9]\d?)$/.exec(label)
+  if (!match) return undefined
+  const column = match[1]!.charCodeAt(0) - 65
+  const row = Number(match[2]) - 1
+  if (column >= MAX_COLUMNS || row >= MAX_ROWS) return undefined
+  return { column, row }
+}
+
+/** Steps for each direction: north is up, toward row 1. */
+const STEPS = {
+  north: { column: 0, row: -1 },
+  east: { column: 1, row: 0 },
+  south: { column: 0, row: 1 },
+  west: { column: -1, row: 0 },
+} as const
+
+/** The next square in a direction, or undefined at the grid edge. */
+export function neighbourLabel(
+  label: string,
+  direction: keyof typeof STEPS,
+  columns: number,
+  rows: number,
+): string | undefined {
+  const square = parseSquareLabel(label)
+  if (!square) return undefined
+  const column = square.column + STEPS[direction].column
+  const row = square.row + STEPS[direction].row
+  if (column < 0 || row < 0 || column >= columns || row >= rows) return undefined
+  return squareLabel(column, row)
+}
