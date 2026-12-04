@@ -33,6 +33,9 @@ export const useLibraryStore = defineStore('library', () => {
     loaded.add(kind)
   }
 
+  /** The items of one kind. */
+  const itemsOf = <K extends LibraryKind>(kind: K): Items<K> => lists[kind].value
+
   const loadBiomes = () => load('biomes')
   const loadEncounters = () => Promise.all([load('encounters'), load('encounter-tables')])
   const loadMonsters = () => load('monsters')
@@ -66,6 +69,7 @@ export const useLibraryStore = defineStore('library', () => {
     loadMonsters,
     loadLineStyles,
     loadAll,
+    itemsOf,
     save,
   }
 })

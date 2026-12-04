@@ -26,6 +26,17 @@
         </li>
       </ul>
       <p v-else class="text-muted text-sm">No {{ plural }} yet.</p>
+      <UButton
+        v-if="exportItems && items.length"
+        icon="i-lucide-download"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        block
+        @click="exportItems(items)"
+      >
+        Export all {{ plural }}
+      </UButton>
     </section>
 
     <section v-if="editor.draft" :aria-labelledby="`${uid}-form`" class="min-w-0">
@@ -53,6 +64,15 @@
             Discard changes
           </UButton>
           <span class="flex-1" />
+          <UButton
+            v-if="original && exportItems"
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            @click="exportItems([original])"
+          >
+            Export {{ noun }}
+          </UButton>
           <UButton
             v-if="original"
             icon="i-lucide-trash-2"
@@ -125,6 +145,8 @@ const props = withDefaults(
     /** Why an item can't be deleted, such as a biome still in use. */
     deleteBlocked?: (item: T) => string | undefined
     deleteWarning?: string
+    /** Saves items as a file. Without it there are no Export buttons. */
+    exportItems?: (items: T[]) => void
     /** Ids a new item must not take besides the list's own, and a prefix for them. */
     takenIds?: string[]
     idPrefix?: string
@@ -134,6 +156,7 @@ const props = withDefaults(
   {
     colorOf: undefined,
     deleteBlocked: undefined,
+    exportItems: undefined,
     deleteWarning: 'Anything that uses it will show it as unknown. Undo can’t bring it back.',
     takenIds: () => [],
     idPrefix: '',

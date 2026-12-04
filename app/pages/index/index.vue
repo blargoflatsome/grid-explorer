@@ -6,6 +6,9 @@
         <p class="text-muted mt-1">Build and run travel and hunting grids.</p>
       </div>
       <div class="flex gap-2">
+        <ImportButton size="lg" @load="importGrid" @error="showImportError">
+          Import grid
+        </ImportButton>
         <UButton icon="i-lucide-library" size="lg" color="neutral" variant="outline" to="/library">
           Library
         </UButton>
@@ -46,6 +49,7 @@
         :grids="data.grids"
         @copy="(grid) => (copying = grid)"
         @rename="(grid) => (renaming = grid)"
+        @export="exportGrid"
         @delete="(grid) => (deleting = grid)"
       />
 
@@ -84,6 +88,8 @@
 
 <script setup lang="ts">
 import type { Grid, GridList, GridSummary } from '#shared/schemas/grid'
+import type { LibraryKind } from '#shared/schemas/library'
+import { exportFileName } from '#shared/utils/exchange'
 import DeleteGridModal from './components/DeleteGridModal.vue'
 import GridListTable from './components/GridListTable.vue'
 import GridNameModal from './components/GridNameModal.vue'
@@ -105,6 +111,50 @@ async function renameGrid(grid: GridSummary, name: string): Promise<void> {
   const full = await $fetch<Grid>(`/api/grids/${grid.id}`)
   await $fetch(`/api/grids/${grid.id}`, { method: 'PUT', body: { ...full, name } })
   await refresh()
+}
+
+const toast = useToast()
+
+async function exportGrid(grid: GridSummary): Promise<void> {
+  try {
+    downloadJson(exportFileName(grid.name), await $fetch<Grid>(`/api/grids/${grid.id}`))
+  } catch (error) {
+    toast.add({
+      title: 'The grid could not be exported',
+      description: errorMessage(error),
+      color: 'error',
+    })
+  }
+}
+
+/** Saves an exported grid as a new grid, and warns about library items this laptop lacks. */
+async function importGrid(data: unknown): Promise<void> {
+  try {
+    const result = await $fetch<{
+      id: string
+      name: string
+      missing: Partial<Record<LibraryKind, string[]>>
+    }>('/api/grids/import', { method: 'POST', body: data as Record<string, unknown> })
+    await refresh()
+    const missing = Object.entries(result.missing).map(
+      ([kind, ids]) => `${KIND_NAMES[kind as LibraryKind][1]}: ${ids.join(', ')}`,
+    )
+    toast.add({
+      title: `Imported ${result.name}`,
+      description: missing.length
+        ? `It uses library items this library doesn't have. Import them on the Library screen. Missing ${missing.join('; ')}.`
+        : undefined,
+      color: missing.length ? 'warning' : 'success',
+      duration: missing.length ? 0 : undefined,
+      actions: [{ label: 'Open it', to: `/grids/${result.id}` }],
+    })
+  } catch (error) {
+    showImportError(errorMessage(error))
+  }
+}
+
+function showImportError(message: string): void {
+  toast.add({ title: 'The file could not be imported', description: message, color: 'error' })
 }
 
 async function onDeleted(): Promise<void> {

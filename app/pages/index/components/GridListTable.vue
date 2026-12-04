@@ -29,6 +29,13 @@
           @click="emit('copy', row.original)"
         />
         <UButton
+          icon="i-lucide-download"
+          color="neutral"
+          variant="ghost"
+          :aria-label="`Export ${row.original.name}`"
+          @click="emit('export', row.original)"
+        />
+        <UButton
           icon="i-lucide-pencil"
           color="neutral"
           variant="ghost"
@@ -56,6 +63,7 @@ defineProps<{ grids: GridSummary[] }>()
 const emit = defineEmits<{
   copy: [grid: GridSummary]
   rename: [grid: GridSummary]
+  export: [grid: GridSummary]
   delete: [grid: GridSummary]
 }>()
 

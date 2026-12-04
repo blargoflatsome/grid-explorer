@@ -117,6 +117,20 @@ export const libraryFileSchemas = {
   'line-styles': libraryFile(lineStyleSchema),
 } as const
 
+/**
+ * An exported library file: one or more items of one kind, saying which kind they are so
+ * the file can be imported again on any laptop.
+ */
+export const libraryExportSchema = z.discriminatedUnion('kind', [
+  libraryFileSchemas.biomes.extend({ kind: z.literal('biomes') }),
+  libraryFileSchemas.encounters.extend({ kind: z.literal('encounters') }),
+  libraryFileSchemas['encounter-tables'].extend({ kind: z.literal('encounter-tables') }),
+  libraryFileSchemas.monsters.extend({ kind: z.literal('monsters') }),
+  libraryFileSchemas['line-styles'].extend({ kind: z.literal('line-styles') }),
+])
+
+export type LibraryExport = z.infer<typeof libraryExportSchema>
+
 export type LibraryKind = keyof typeof libraryFileSchemas
 export const libraryKinds = Object.keys(libraryFileSchemas) as LibraryKind[]
 
