@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { Grid, Square } from '#shared/schemas/grid'
+import { ROLL_HISTORY_LIMIT, type Grid, type RollRecord, type Square } from '#shared/schemas/grid'
 import { resizeSquares, type GridEdge } from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
 
@@ -10,8 +10,11 @@ const HISTORY_LIMIT = 100
 
 export type SaveState = 'saved' | 'waiting' | 'saving' | 'error'
 
-/** The parts of a grid that Undo and Redo put back. */
-type Snapshot = Pick<Grid, 'columns' | 'rows' | 'squares'>
+/** Fields that never change after a grid is made, or that the server sets. */
+type FixedField = 'version' | 'id' | 'createdAt' | 'updatedAt'
+
+/** The parts of a grid that Undo and Redo put back: everything you can change. */
+type Snapshot = Omit<Grid, FixedField>
 
 export interface ChangeOptions {
   /**
@@ -47,8 +50,9 @@ export const useGridStore = defineStore('grid', () => {
   }
 
   function snapshot(g: Grid): Snapshot {
-    // A JSON copy, because the squares can hold reactive proxies that structuredClone refuses.
-    return JSON.parse(JSON.stringify({ columns: g.columns, rows: g.rows, squares: g.squares }))
+    const { version: _v, id: _i, createdAt: _c, updatedAt: _u, ...rest } = g
+    // A JSON copy, because the grid can hold reactive proxies that structuredClone refuses.
+    return JSON.parse(JSON.stringify(rest))
   }
 
   /** Remembers the grid as it is now, before a change, so Undo can go back to it. */
@@ -135,6 +139,15 @@ export const useGridStore = defineStore('grid', () => {
     return true
   }
 
+  /** Adds a roll or pick to the grid's history, dropping the oldest past the limit. */
+  function addRoll(roll: Omit<RollRecord, 'at'>): void {
+    const g = grid.value
+    if (!g) return
+    record(g)
+    g.rolls = [...g.rolls, { ...roll, at: new Date().toISOString() }].slice(-ROLL_HISTORY_LIMIT)
+    scheduleSave()
+  }
+
   function scheduleSave(): void {
     saveState.value = 'waiting'
     clearTimeout(timer)
@@ -193,6 +206,7 @@ export const useGridStore = defineStore('grid', () => {
     updateSquare,
     updateSquares,
     resize,
+    addRoll,
     undo,
     redo,
     canUndo,

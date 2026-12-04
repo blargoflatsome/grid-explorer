@@ -4,7 +4,19 @@ import { linkSchema } from './library'
 
 // One grid file: grids/<id>.json in the data folder.
 // Bump the version and add an upgrade step when the format changes.
-export const GRID_FILE_VERSION = 1
+export const GRID_FILE_VERSION = 2
+
+/**
+ * Upgrades an older grid file to the current version, one step at a time, before gridSchema
+ * checks it. Files of an unknown version pass through and fail the check.
+ */
+export function upgradeGridFile(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  let file = raw as Record<string, unknown>
+  // 1 → 2: Run mode and everything after it. The new fields have defaults.
+  if (file.version === 1) file = { ...file, version: 2 }
+  return file
+}
 
 /** Lower-case letters, digits and single dashes. Also the file name. */
 export const gridIdSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Not a valid grid id')
@@ -50,6 +62,19 @@ export const squareSchema = z.object({
   directions: z.partialRecord(directionSchema, directionTextSchema).optional(),
 })
 
+/** How many rolls the grid keeps in its history. */
+export const ROLL_HISTORY_LIMIT = 50
+
+/** One roll or pick made in Run mode, newest last. */
+export const rollRecordSchema = z.object({
+  at: z.iso.datetime(),
+  square: squareKeySchema.optional(),
+  /** What was rolled or picked, such as "Wilderness, d6: 4". */
+  title: z.string(),
+  /** What came of it, such as "Wolf pack: Wolves close in." */
+  result: z.string(),
+})
+
 export const gridNameSchema = z.string().trim().min(1, 'Give the grid a name').max(80)
 
 /** The fields chosen when making a new grid. */
@@ -67,6 +92,7 @@ export const gridSchema = newGridSchema.extend({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   squares: z.record(squareKeySchema, squareSchema).default({}),
+  rolls: z.array(rollRecordSchema).max(ROLL_HISTORY_LIMIT).default([]),
 })
 
 /** What the grid list shows. */
@@ -87,6 +113,7 @@ export type GridSummary = z.infer<typeof gridSummarySchema>
 export type Square = z.infer<typeof squareSchema>
 export type EncounterWhen = z.infer<typeof encounterWhenSchema>
 export type Marker = z.infer<typeof markerSchema>
+export type RollRecord = z.infer<typeof rollRecordSchema>
 export type Direction = z.infer<typeof directionSchema>
 export type DirectionText = z.infer<typeof directionTextSchema>
 

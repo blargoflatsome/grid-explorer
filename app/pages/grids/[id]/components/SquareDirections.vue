@@ -44,18 +44,12 @@
 <script setup lang="ts">
 import { directionSchema, type Direction, type DirectionText } from '#shared/schemas/grid'
 import { directionIsBlank, suggestDirectionLine } from '#shared/utils/square-content'
-import { DIRECTION_LABELS } from '../utils/labels'
+import { DIRECTION_LABELS, TIERS } from '../utils/labels'
 
 const props = defineProps<{ label: string }>()
 
 const gridStore = useGridStore()
 const library = useLibraryStore()
-
-const TIERS = [
-  { key: 'success', label: 'Success' },
-  { key: 'nearMiss', label: 'Near miss' },
-  { key: 'failure', label: 'Failure' },
-] as const
 
 const square = computed(() => gridStore.square(props.label))
 

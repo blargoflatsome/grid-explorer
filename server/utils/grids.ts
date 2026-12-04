@@ -3,6 +3,7 @@ import {
   GRID_FILE_VERSION,
   gridIdSchema,
   gridSchema,
+  upgradeGridFile,
   type Grid,
   type NewGrid,
 } from '#shared/schemas/grid'
@@ -27,7 +28,7 @@ export async function readGrid(id: string): Promise<Grid> {
   if (raw === undefined) {
     throw createError({ statusCode: 404, statusMessage: `No grid called ${id}` })
   }
-  const parsed = gridSchema.safeParse(raw)
+  const parsed = gridSchema.safeParse(upgradeGridFile(raw))
   if (!parsed.success) {
     throw createError({
       statusCode: 422,
@@ -58,6 +59,7 @@ export async function createGrid(fields: NewGrid, squares: Grid['squares'] = {})
     createdAt: now,
     updatedAt: now,
     squares,
+    rolls: [],
   }
   await saveGrid(grid)
   return grid

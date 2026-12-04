@@ -5,6 +5,9 @@
         Click or drag across squares to paint them. With the keyboard, use the arrow keys and press
         Enter.
       </template>
+      <template v-else-if="singleSelect">
+        Click a square, or use the arrow keys and press Enter, to open it.
+      </template>
       <template v-else>
         Click a square, or use the arrow keys and press Enter, to open it. To pick several,
         Shift-click, drag, or hold Shift with the arrow keys.
@@ -169,6 +172,8 @@ const props = defineProps<{
   biomeById: Map<string, Biome>
   /** Paint mode: clicks and drags paint squares instead of selecting them. */
   painting?: boolean
+  /** Run mode: one square at a time, no Shift or drag selection. */
+  singleSelect?: boolean
 }>()
 /** `stroke` counts paint strokes, so one stroke is undone in one step. */
 const emit = defineEmits<{ paint: [label: string, stroke: number] }>()
@@ -311,7 +316,7 @@ function onPointerDown(event: PointerEvent): void {
     anchor: label,
     last: label,
     moved: false,
-    base: event.shiftKey ? selection.value : [],
+    base: event.shiftKey && !props.singleSelect ? selection.value : [],
     x: event.clientX,
     y: event.clientY,
   }
@@ -341,6 +346,7 @@ function onPointerMove(event: PointerEvent): void {
     drag.y = event.clientY
     return
   }
+  if (props.singleSelect) return
   const label = labelAt(event)
   if (!label || label === drag.last) return
   drag.last = label
@@ -352,7 +358,7 @@ function onPointerUp(event: PointerEvent): void {
   const drag = dragging.value
   dragging.value = undefined
   if (!drag || props.painting || drag.moved) return
-  if (event.shiftKey) toggle(drag.anchor)
+  if (event.shiftKey && !props.singleSelect) toggle(drag.anchor)
   else selection.value = [drag.anchor]
 }
 
@@ -371,7 +377,7 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
     if (props.painting) emit('paint', square.label, ++stroke)
-    else if (event.shiftKey) toggle(square.label)
+    else if (event.shiftKey && !props.singleSelect) toggle(square.label)
     else selection.value = [square.label]
     keyboardAnchor = square.label
     return
@@ -388,7 +394,7 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   const row = Math.min(Math.max(square.row + step[1], 0), props.grid.rows - 1)
   const next = squareLabel(column, row)
   focusSquare(next)
-  if (event.shiftKey && !props.painting) {
+  if (event.shiftKey && !props.painting && !props.singleSelect) {
     keyboardAnchor ??= square.label
     selection.value = squaresBetween(keyboardAnchor, next)
   } else {

@@ -40,6 +40,28 @@
       />
 
       <div class="mb-4 flex flex-wrap items-center gap-3" role="toolbar" aria-label="Map tools">
+        <div role="group" aria-label="Mode" class="flex">
+          <UButton
+            icon="i-lucide-pencil-ruler"
+            :color="mode === 'edit' ? 'primary' : 'neutral'"
+            :variant="mode === 'edit' ? 'solid' : 'outline'"
+            :aria-pressed="mode === 'edit'"
+            class="rounded-r-none"
+            @click="mode = 'edit'"
+          >
+            Edit
+          </UButton>
+          <UButton
+            icon="i-lucide-play"
+            :color="mode === 'run' ? 'primary' : 'neutral'"
+            :variant="mode === 'run' ? 'solid' : 'outline'"
+            :aria-pressed="mode === 'run'"
+            class="rounded-l-none"
+            @click="mode = 'run'"
+          >
+            Run
+          </UButton>
+        </div>
         <div class="flex gap-1">
           <UTooltip text="Undo" :kbds="['meta', 'z']">
             <UButton
@@ -64,24 +86,26 @@
             />
           </UTooltip>
         </div>
-        <ResizeControls :grid="grid" @resized="moveSelection" />
-        <UButton
-          icon="i-lucide-paintbrush"
-          :color="painting ? 'primary' : 'neutral'"
-          :variant="painting ? 'solid' : 'outline'"
-          :aria-pressed="painting"
-          @click="togglePainting"
-        >
-          Paint biomes
-        </UButton>
-        <UFormField
-          v-if="painting"
-          label="Paint with"
-          orientation="horizontal"
-          class="items-center"
-        >
-          <USelect v-model="paintBiomeId" :items="biomeItems" class="w-48" />
-        </UFormField>
+        <template v-if="mode === 'edit'">
+          <ResizeControls :grid="grid" @resized="moveSelection" />
+          <UButton
+            icon="i-lucide-paintbrush"
+            :color="painting ? 'primary' : 'neutral'"
+            :variant="painting ? 'solid' : 'outline'"
+            :aria-pressed="painting"
+            @click="togglePainting"
+          >
+            Paint biomes
+          </UButton>
+          <UFormField
+            v-if="painting"
+            label="Paint with"
+            orientation="horizontal"
+            class="items-center"
+          >
+            <USelect v-model="paintBiomeId" :items="biomeItems" class="w-48" />
+          </UFormField>
+        </template>
       </div>
 
       <p class="sr-only" role="status">{{ historyMessage }}</p>
@@ -93,6 +117,7 @@
           :grid="grid"
           :biome-by-id="library.biomeById"
           :painting="painting"
+          :single-select="mode === 'run'"
           class="min-w-0 flex-1"
           @paint="paint"
         />
@@ -105,6 +130,18 @@
             Painting with {{ library.biomeById.get(paintBiomeId)?.name }}. Turn off Paint biomes to
             open squares again.
           </p>
+          <template v-else-if="mode === 'run'">
+            <SquareRunPanel
+              v-if="selection.length === 1"
+              :key="selection[0]"
+              :label="selection[0]!"
+              @close="closePanel"
+            />
+            <p v-else class="text-muted">
+              Pick a square to see what's there, roll its encounters and write notes.
+            </p>
+            <RollHistory :rolls="grid.rolls" class="border-default mt-6 border-t pt-4" />
+          </template>
           <SquarePanel
             v-else-if="selection.length === 1"
             :key="selection[0]"
@@ -126,10 +163,13 @@ import type { GridEdge, GridSize } from '#shared/utils/resize'
 import GridMap from './components/GridMap.vue'
 import BulkPanel from './components/BulkPanel.vue'
 import ResizeControls from './components/ResizeControls.vue'
+import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
+import SquareRunPanel from './components/SquareRunPanel.vue'
 import { useSquareMenus } from './composables/useSquareMenus'
 
 const route = useRoute()
+const router = useRouter()
 const gridStore = useGridStore()
 const library = useLibraryStore()
 
@@ -148,6 +188,18 @@ try {
 } catch (error) {
   loadError.value = errorMessage(error)
 }
+
+// Edit mode is for prep, Run mode for play at the table. The mode is kept in the address.
+const mode = computed({
+  get: () => (route.query.mode === 'run' ? 'run' : 'edit'),
+  set: (value: 'edit' | 'run') => {
+    if (value === 'run') {
+      painting.value = false
+      selection.value = selection.value.slice(0, 1)
+    }
+    void router.replace({ query: { ...route.query, mode: value === 'run' ? 'run' : undefined } })
+  },
+})
 
 function closePanel(): void {
   const label = selection.value[0]

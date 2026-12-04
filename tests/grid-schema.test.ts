@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridSchema, newGridSchema } from '#shared/schemas/grid'
+import { GRID_FILE_VERSION, gridSchema, newGridSchema, upgradeGridFile } from '#shared/schemas/grid'
 import { MAX_COLUMNS, MAX_ROWS } from '#shared/utils/squares'
 
 const newGrid = { name: 'Marsh', columns: 10, rows: 8, defaultBiomeId: 'swamp' }
@@ -24,7 +24,13 @@ describe('new grid', () => {
 
 describe('grid file', () => {
   const now = new Date().toISOString()
-  const file = { ...newGrid, version: 1, id: 'marsh', createdAt: now, updatedAt: now }
+  const file = {
+    ...newGrid,
+    version: GRID_FILE_VERSION,
+    id: 'marsh',
+    createdAt: now,
+    updatedAt: now,
+  }
 
   it('defaults to no square overrides', () => {
     expect(gridSchema.parse(file).squares).toEqual({})
@@ -39,5 +45,21 @@ describe('grid file', () => {
       true,
     )
     expect(gridSchema.safeParse({ ...file, squares: { b3: {} } }).success).toBe(false)
+  })
+})
+
+describe('upgradeGridFile', () => {
+  const now = new Date().toISOString()
+  const v1 = { ...newGrid, version: 1, id: 'marsh', createdAt: now, updatedAt: now, squares: {} }
+
+  it('upgrades a version 1 file so it loads with an empty roll history', () => {
+    const grid = gridSchema.parse(upgradeGridFile(v1))
+    expect(grid.version).toBe(GRID_FILE_VERSION)
+    expect(grid.rolls).toEqual([])
+  })
+
+  it('leaves files of an unknown version for the check to refuse', () => {
+    expect(gridSchema.safeParse(upgradeGridFile({ ...v1, version: 99 })).success).toBe(false)
+    expect(upgradeGridFile(null)).toBeNull()
   })
 })

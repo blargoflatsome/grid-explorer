@@ -15,6 +15,13 @@
     <template #actions-cell="{ row }">
       <div class="flex justify-end gap-1">
         <UButton
+          icon="i-lucide-play"
+          color="neutral"
+          variant="ghost"
+          :to="`/grids/${row.original.id}?mode=run`"
+          :aria-label="`Run ${row.original.name}`"
+        />
+        <UButton
           icon="i-lucide-copy"
           color="neutral"
           variant="ghost"

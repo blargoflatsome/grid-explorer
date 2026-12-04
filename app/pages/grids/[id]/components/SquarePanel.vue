@@ -44,12 +44,7 @@
 
     <SquareDirections :label="label" />
 
-    <section aria-labelledby="square-notes-heading" class="space-y-2">
-      <h3 id="square-notes-heading" class="text-lg font-semibold">Notes</h3>
-      <UFormField label="DM notes" help="For running the square. Editable in both modes.">
-        <UTextarea v-model="notes" autoresize :rows="3" class="w-full" />
-      </UFormField>
-    </section>
+    <SquareNotes :label="label" />
 
     <SquareLinks :label="label" />
   </section>
@@ -62,6 +57,7 @@ import { NONE } from '../utils/labels'
 import SquareDirections from './SquareDirections.vue'
 import SquareEncounters from './SquareEncounters.vue'
 import SquareLinks from './SquareLinks.vue'
+import SquareNotes from './SquareNotes.vue'
 
 const props = defineProps<{ label: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -77,7 +73,7 @@ const square = computed(() => gridStore.square(props.label))
 const biome = computed(() => library.biomeById.get(square.value.biomeId))
 
 /** A two-way binding to one text field of the square. */
-function textField(key: 'title' | 'writeUp' | 'notes') {
+function textField(key: 'title' | 'writeUp') {
   return computed({
     get: () => square.value[key] ?? '',
     // Typing in one field is undone in one step.
@@ -87,7 +83,6 @@ function textField(key: 'title' | 'writeUp' | 'notes') {
 }
 const title = textField('title')
 const writeUp = textField('writeUp')
-const notes = textField('notes')
 
 const biomeId = computed({
   get: () => square.value.biomeId,
