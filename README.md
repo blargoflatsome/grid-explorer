@@ -75,4 +75,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the folder structure and code standar
 
 ## License
 
-[GPL-3.0](LICENSE). You can use, change and share Grid Explorer. If you share a changed version, it must stay open source under the same license.
+[MIT](LICENSE). You can use, change and share Grid Explorer freely, as long as the license notice stays with it.

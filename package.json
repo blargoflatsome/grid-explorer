@@ -2,7 +2,7 @@
   "name": "grid-explorer",
   "version": "0.1.0",
   "description": "A local GM tool for building and running travel and hunting grids for tabletop games.",
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "engines": {
