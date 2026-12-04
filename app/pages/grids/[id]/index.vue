@@ -40,6 +40,31 @@
       />
 
       <div class="mb-4 flex flex-wrap items-center gap-3" role="toolbar" aria-label="Map tools">
+        <div class="flex gap-1">
+          <UTooltip text="Undo" :kbds="['meta', 'z']">
+            <UButton
+              icon="i-lucide-undo-2"
+              color="neutral"
+              variant="outline"
+              aria-label="Undo"
+              aria-keyshortcuts="Control+Z"
+              :disabled="!gridStore.canUndo"
+              @click="undo"
+            />
+          </UTooltip>
+          <UTooltip text="Redo" :kbds="['meta', 'shift', 'z']">
+            <UButton
+              icon="i-lucide-redo-2"
+              color="neutral"
+              variant="outline"
+              aria-label="Redo"
+              aria-keyshortcuts="Control+Shift+Z Control+Y"
+              :disabled="!gridStore.canRedo"
+              @click="redo"
+            />
+          </UTooltip>
+        </div>
+        <ResizeControls :grid="grid" @resized="moveSelection" />
         <UButton
           icon="i-lucide-paintbrush"
           :color="painting ? 'primary' : 'neutral'"
@@ -58,6 +83,8 @@
           <USelect v-model="paintBiomeId" :items="biomeItems" class="w-48" />
         </UFormField>
       </div>
+
+      <p class="sr-only" role="status">{{ historyMessage }}</p>
 
       <div class="flex items-start gap-6">
         <GridMap
@@ -95,8 +122,10 @@
 </template>
 
 <script setup lang="ts">
+import type { GridEdge, GridSize } from '#shared/utils/resize'
 import GridMap from './components/GridMap.vue'
 import BulkPanel from './components/BulkPanel.vue'
+import ResizeControls from './components/ResizeControls.vue'
 import SquarePanel from './components/SquarePanel.vue'
 import { useSquareMenus } from './composables/useSquareMenus'
 
@@ -141,10 +170,44 @@ function togglePainting(): void {
     ''
 }
 
-function paint(label: string): void {
+function paint(label: string, stroke: number): void {
   if (paintBiomeId.value && gridStore.square(label).biomeId !== paintBiomeId.value) {
-    gridStore.updateSquare(label, { biomeId: paintBiomeId.value })
+    gridStore.updateSquare(label, { biomeId: paintBiomeId.value }, { mergeKey: `paint:${stroke}` })
   }
+}
+
+// Undo and Redo. In a text field, Ctrl+Z is the field's own undo.
+const historyMessage = ref('')
+
+let historyCount = 0
+
+function undo(): void {
+  const result = gridStore.undo()
+  if (!result) return
+  announce('Undone')
+  if (result.resized) selection.value = []
+}
+
+function redo(): void {
+  const result = gridStore.redo()
+  if (!result) return
+  announce('Redone')
+  if (result.resized) selection.value = []
+}
+
+/** A changing count makes screen readers announce the same word again on a repeat press. */
+function announce(word: string): void {
+  historyCount++
+  historyMessage.value = `${word} (${historyCount})`
+}
+
+defineShortcuts({ meta_z: undo, meta_shift_z: redo, meta_y: redo })
+
+/** Keeps the same squares selected after a resize moves their labels. */
+function moveSelection(edge: GridEdge, count: number, before: GridSize): void {
+  selection.value = selection.value
+    .map((label) => movedLabel(label, before, edge, count))
+    .filter((label) => label !== undefined)
 }
 
 const saveStatus = computed(() => {

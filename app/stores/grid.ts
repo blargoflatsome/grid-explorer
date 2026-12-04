@@ -1,11 +1,25 @@
 import { defineStore } from 'pinia'
 import type { Grid, Square } from '#shared/schemas/grid'
+import { resizeSquares, type GridEdge } from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
 
 /** How long after the last change the grid is saved. */
 const SAVE_DELAY_MS = 800
+/** How many changes Undo can go back. */
+const HISTORY_LIMIT = 100
 
 export type SaveState = 'saved' | 'waiting' | 'saving' | 'error'
+
+/** The parts of a grid that Undo and Redo put back. */
+type Snapshot = Pick<Grid, 'columns' | 'rows' | 'squares'>
+
+export interface ChangeOptions {
+  /**
+   * Changes in a row with the same key are undone together, such as typing in one field
+   * or one paint stroke.
+   */
+  mergeKey?: string
+}
 
 /** The open grid. Every change saves automatically a moment later. */
 export const useGridStore = defineStore('grid', () => {
@@ -17,12 +31,53 @@ export const useGridStore = defineStore('grid', () => {
   let saving: Promise<void> | undefined
   let changedWhileSaving = false
 
+  // Undo and Redo: copies of the grid before each change, newest last.
+  const past = shallowRef<Snapshot[]>([])
+  const future = shallowRef<Snapshot[]>([])
+  let lastMergeKey: string | undefined
+
   async function load(id: string): Promise<void> {
     await flush()
     grid.value = await $fetch<Grid>(`/api/grids/${id}`)
     saveState.value = 'saved'
     saveError.value = ''
+    past.value = []
+    future.value = []
+    lastMergeKey = undefined
   }
+
+  function snapshot(g: Grid): Snapshot {
+    // A JSON copy, because the squares can hold reactive proxies that structuredClone refuses.
+    return JSON.parse(JSON.stringify({ columns: g.columns, rows: g.rows, squares: g.squares }))
+  }
+
+  /** Remembers the grid as it is now, before a change, so Undo can go back to it. */
+  function record(g: Grid, options: ChangeOptions = {}): void {
+    future.value = []
+    if (options.mergeKey && options.mergeKey === lastMergeKey) return
+    lastMergeKey = options.mergeKey
+    past.value = [...past.value, snapshot(g)].slice(-HISTORY_LIMIT)
+  }
+
+  /** Puts back the grid from one end of the history, keeping the current one at the other. */
+  function travel(from: typeof past, to: typeof past): { resized: boolean } | undefined {
+    const g = grid.value
+    const target = from.value.at(-1)
+    if (!g || !target) return undefined
+    to.value = [...to.value, snapshot(g)]
+    from.value = from.value.slice(0, -1)
+    lastMergeKey = undefined
+    const resized = g.columns !== target.columns || g.rows !== target.rows
+    Object.assign(g, target)
+    scheduleSave()
+    return { resized }
+  }
+
+  /** Undoes the last change. Says whether the grid size changed, which moves square labels. */
+  const undo = () => travel(past, future)
+  const redo = () => travel(future, past)
+  const canUndo = computed(() => past.value.length > 0)
+  const canRedo = computed(() => future.value.length > 0)
 
   /** What is set on a square, filled in with the grid's default biome. */
   function square(label: string): Square & { biomeId: string } {
@@ -32,8 +87,8 @@ export const useGridStore = defineStore('grid', () => {
   }
 
   /** Changes some fields of a square. Blank fields are dropped so the file stays small. */
-  function updateSquare(label: string, changes: Partial<Square>): void {
-    updateSquares([label], changes)
+  function updateSquare(label: string, changes: Partial<Square>, options?: ChangeOptions): void {
+    updateSquares([label], changes, options)
   }
 
   /**
@@ -43,20 +98,41 @@ export const useGridStore = defineStore('grid', () => {
   function updateSquares(
     labels: string[],
     changes: Partial<Square> | ((current: Square & { biomeId: string }) => Partial<Square>),
+    options?: ChangeOptions,
   ): void {
     const g = grid.value
     if (!g || !labels.length) return
     const squares = { ...g.squares }
+    let changed = false
     for (const label of labels) {
       const patch = typeof changes === 'function' ? changes(square(label)) : changes
-      const next = cleanSquare({ ...squares[label], ...patch }, g.defaultBiomeId)
-      if (next) squares[label] = next
-      else squares[label] = {}
+      const next = cleanSquare({ ...squares[label], ...patch }, g.defaultBiomeId) ?? {}
+      if (JSON.stringify(next) === JSON.stringify(squares[label] ?? {})) continue
+      squares[label] = next
+      changed = true
     }
+    // Picking the value a field already has is not a change, so Undo skips it.
+    if (!changed) return
+    record(g, options)
     g.squares = Object.fromEntries(
       Object.entries(squares).filter(([, value]) => Object.keys(value).length),
     )
     scheduleSave()
+  }
+
+  /**
+   * Adds rows or columns at an edge (a positive count) or removes them (a negative count).
+   * Square content moves with its square; content in removed rows or columns is dropped.
+   */
+  function resize(edge: GridEdge, count: number): boolean {
+    const g = grid.value
+    if (!g) return false
+    const result = resizeSquares(g.squares, g, edge, count)
+    if (!result) return false
+    record(g)
+    Object.assign(g, result.size, { squares: result.squares })
+    scheduleSave()
+    return true
   }
 
   function scheduleSave(): void {
@@ -116,6 +192,11 @@ export const useGridStore = defineStore('grid', () => {
     square,
     updateSquare,
     updateSquares,
+    resize,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     save,
     flush,
   }

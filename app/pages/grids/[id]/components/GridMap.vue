@@ -170,7 +170,9 @@ const props = defineProps<{
   /** Paint mode: clicks and drags paint squares instead of selecting them. */
   painting?: boolean
 }>()
-const emit = defineEmits<{ paint: [label: string] }>()
+/** `stroke` counts paint strokes, so one stroke is undone in one step. */
+const emit = defineEmits<{ paint: [label: string, stroke: number] }>()
+let stroke = 0
 
 /** The selected squares. One opens its panel; several open the bulk panel. */
 const selection = defineModel<string[]>('selection', { required: true })
@@ -245,6 +247,14 @@ const active = ref(selection.value[0] ?? 'A1')
 watch(selection, (labels) => {
   if (labels.length === 1) active.value = labels[0]!
 })
+// After a resize the square may be gone: fall back to A1 so the map still takes Tab focus.
+watch(
+  () => [props.grid.columns, props.grid.rows],
+  ([columns, rows]) => {
+    const square = parseSquareLabel(active.value)
+    if (!square || square.column >= columns! || square.row >= rows!) active.value = 'A1'
+  },
+)
 
 const squareEls = new Map<string, SVGGElement>()
 function setSquareRef(label: string, el: Element | ComponentPublicInstance | null): void {
@@ -305,7 +315,7 @@ function onPointerDown(event: PointerEvent): void {
     x: event.clientX,
     y: event.clientY,
   }
-  if (props.painting) emit('paint', label)
+  if (props.painting) emit('paint', label, ++stroke)
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -325,7 +335,7 @@ function onPointerMove(event: PointerEvent): void {
       if (!label || label === drag.last) continue
       drag.last = label
       drag.moved = true
-      emit('paint', label)
+      emit('paint', label, stroke)
     }
     drag.x = event.clientX
     drag.y = event.clientY
@@ -360,7 +370,7 @@ const ARROWS: Record<string, [number, number]> = {
 function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
-    if (props.painting) emit('paint', square.label)
+    if (props.painting) emit('paint', square.label, ++stroke)
     else if (event.shiftKey) toggle(square.label)
     else selection.value = [square.label]
     keyboardAnchor = square.label

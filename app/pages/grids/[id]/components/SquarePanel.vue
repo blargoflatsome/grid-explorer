@@ -80,7 +80,9 @@ const biome = computed(() => library.biomeById.get(square.value.biomeId))
 function textField(key: 'title' | 'writeUp' | 'notes') {
   return computed({
     get: () => square.value[key] ?? '',
-    set: (value: string) => gridStore.updateSquare(props.label, { [key]: value }),
+    // Typing in one field is undone in one step.
+    set: (value: string) =>
+      gridStore.updateSquare(props.label, { [key]: value }, { mergeKey: `${props.label}:${key}` }),
   })
 }
 const title = textField('title')

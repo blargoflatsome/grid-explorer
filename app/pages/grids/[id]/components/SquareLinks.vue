@@ -52,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { linkSchema } from '#shared/schemas/library'
+import { linkSchema, type Link } from '#shared/schemas/library'
 
 const props = defineProps<{ label: string }>()
 
@@ -80,11 +80,19 @@ const urlErrors = computed(() =>
   ),
 )
 
-function commit(): void {
-  const links = rows.value
+/** The finished links in the rows. */
+function finished(): Link[] {
+  return rows.value
     .map((r) => ({ label: r.label.trim(), url: r.url.trim() }))
     .filter((l) => linkSchema.safeParse(l).success)
-  gridStore.updateSquare(props.label, { links })
+}
+
+function commit(): void {
+  gridStore.updateSquare(
+    props.label,
+    { links: finished() },
+    { mergeKey: `${props.label}:links:${rows.value.length}` },
+  )
 }
 
 function add(): void {
@@ -96,4 +104,13 @@ function remove(index: number): void {
 }
 
 watch(rows, commit, { deep: true })
+
+// Undo and Redo change the saved links under the rows, so show them again.
+watch(
+  () => gridStore.square(props.label).links ?? [],
+  (links) => {
+    if (JSON.stringify(links) === JSON.stringify(finished())) return
+    rows.value = links.map((l) => ({ key: nextKey++, ...l }))
+  },
+)
 </script>

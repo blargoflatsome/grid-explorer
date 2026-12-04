@@ -85,9 +85,16 @@ function text(direction: Direction): DirectionText {
 }
 
 function setText(direction: Direction, tier: keyof DirectionText, value: string): void {
-  gridStore.updateSquare(props.label, {
-    directions: { ...square.value.directions, [direction]: { ...text(direction), [tier]: value } },
-  })
+  gridStore.updateSquare(
+    props.label,
+    {
+      directions: {
+        ...square.value.directions,
+        [direction]: { ...text(direction), [tier]: value },
+      },
+    },
+    { mergeKey: `${props.label}:${direction}:${tier}` },
+  )
 }
 
 const suggestMessage = ref('')
