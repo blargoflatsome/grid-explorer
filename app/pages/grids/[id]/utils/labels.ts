@@ -20,6 +20,3 @@ export const TIERS = [
   { key: 'nearMiss', label: 'Near miss' },
   { key: 'failure', label: 'Failure' },
 ] as const
-
-/** USelect cannot hold an empty value, so "none" stands for it in menus. */
-export const NONE = 'none'

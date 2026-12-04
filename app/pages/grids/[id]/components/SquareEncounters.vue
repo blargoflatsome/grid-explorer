@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import type { EncounterWhen } from '#shared/schemas/grid'
 import { useSquareMenus } from '../composables/useSquareMenus'
-import { NONE, WHEN_LABELS } from '../utils/labels'
+import { WHEN_LABELS } from '../utils/labels'
 
 const props = defineProps<{ label: string }>()
 

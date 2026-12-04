@@ -176,11 +176,11 @@
 <script setup lang="ts">
 import { directionSchema, type EncounterWhen, type TimedEventTarget } from '#shared/schemas/grid'
 import { timedEventIsFor } from '#shared/utils/clock'
-import type { Die } from '#shared/schemas/library'
 import { MARKERS } from '#shared/utils/markers'
 import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
 import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
+import { useEncounterTables } from '../composables/useEncounterTables'
 import SquareLines from './SquareLines.vue'
 import SquareNotes from './SquareNotes.vue'
 import SquareTracking from './SquareTracking.vue'
@@ -193,6 +193,7 @@ const headingId = 'square-run-heading'
 
 const gridStore = useGridStore()
 const library = useLibraryStore()
+const { tableById } = useEncounterTables()
 
 const square = computed(() => gridStore.square(props.label))
 const biome = computed(() => library.biomeById.get(square.value.biomeId))
@@ -208,10 +209,8 @@ const hasEvents = computed(() =>
 const markerLabel = computed(() => (square.value.marker ? MARKERS[square.value.marker].label : ''))
 const table = computed(() => {
   const id = square.value.encounterTable?.tableId
-  return id ? library.encounterTableById.get(id) : undefined
+  return id ? tableById.value.get(id) : undefined
 })
-
-const dieName = (die: Die) => (die === 'pick' ? 'pick one' : die)
 
 const storyOptions = computed(() =>
   (square.value.encounters ?? []).map((e) => {
@@ -268,10 +267,10 @@ function pick(option: { encounterId: string; title: string; description: string 
 
 function rollEncounterTable(): void {
   if (!table.value) return
-  const result = rollTable(table.value.id, library.encounterTableById)
+  const result = rollTable(table.value.id, tableById.value)
   const steps = result.steps
     .map((step) => {
-      const choices = library.encounterTableById.get(step.tableId)?.entries.length
+      const choices = tableById.value.get(step.tableId)?.entries.length
       return `${step.tableName}, ${describeRoll(step.die, step.roll, choices)}`
     })
     .join(' → ')

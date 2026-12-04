@@ -7,6 +7,11 @@ describe('slugify', () => {
     expect(slugify('  Swamp -- Run  ')).toBe('swamp-run')
   })
 
+  it('uses the fallback when nothing is left', () => {
+    expect(slugify('!!!')).toBe('grid')
+    expect(slugify('!!!', 'item')).toBe('item')
+  })
+
   it('drops accents', () => {
     expect(slugify('Café Ruins')).toBe('cafe-ruins')
   })

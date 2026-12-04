@@ -1,9 +1,10 @@
 import { MARKERS } from '#shared/utils/markers'
-import { NONE } from '../utils/labels'
+import { useEncounterTables } from './useEncounterTables'
 
 /** Menu items for the biome, marker and encounter table pickers on a square. */
 export function useSquareMenus() {
   const library = useLibraryStore()
+  const { tableChoices } = useEncounterTables()
 
   const biomeItems = computed(() => library.biomes.map((b) => ({ label: b.name, value: b.id })))
 
@@ -14,7 +15,10 @@ export function useSquareMenus() {
 
   const tableItems = computed(() => [
     { label: 'None', value: NONE },
-    ...library.encounterTables.map((t) => ({ label: `${t.name} (${t.die})`, value: t.id })),
+    ...tableChoices.value.map((t) => ({
+      label: `${t.name} (${t.own ? 'this grid, ' : ''}${dieName(t.die)})`,
+      value: t.value,
+    })),
   ])
 
   return { biomeItems, markerItems, tableItems }

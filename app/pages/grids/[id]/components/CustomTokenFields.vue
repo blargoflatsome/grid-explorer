@@ -7,12 +7,7 @@
       <UInput v-model="state.letters" :maxlength="3" class="w-full" />
     </UFormField>
     <UFormField label="Color" name="color" required>
-      <input
-        v-model="state.color"
-        type="color"
-        aria-label="Color"
-        class="border-default h-9 w-full cursor-pointer rounded-md border bg-transparent"
-      />
+      <ColorInput v-model="state.color" label="Color" />
     </UFormField>
   </div>
 </template>

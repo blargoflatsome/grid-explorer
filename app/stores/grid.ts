@@ -24,6 +24,8 @@ import {
   type GridEdge,
 } from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
+import { withoutTable } from '#shared/utils/library'
+import type { EncounterTable } from '#shared/schemas/library'
 import { resetToStart as startState, resizeStart, saveStart } from '#shared/utils/start'
 
 /** How long after the last change the grid is saved. */
@@ -308,6 +310,23 @@ export const useGridStore = defineStore('grid', () => {
     return true
   }
 
+  /**
+   * Replaces the grid's own encounter tables. Squares that used a table that is gone lose it.
+   */
+  function setGridTables(tables: EncounterTable[]): void {
+    const g = grid.value
+    if (!g || JSON.stringify(tables) === JSON.stringify(g.encounterTables)) return
+    record(g)
+    const kept = new Set(tables.map((t) => t.id))
+    let squares = g.squares
+    for (const old of g.encounterTables) {
+      if (!kept.has(old.id)) squares = withoutTable(squares, old.id)
+    }
+    g.squares = squares
+    g.encounterTables = tables
+    scheduleSave()
+  }
+
   function setTracking(settings: TrackingSettings): void {
     const g = grid.value
     if (!g || JSON.stringify(settings) === JSON.stringify(g.tracking)) return
@@ -433,6 +452,7 @@ export const useGridStore = defineStore('grid', () => {
     stepClock,
     setClockSettings,
     setTracking,
+    setGridTables,
     saveStartingSetup,
     resetToStart,
     addLine,

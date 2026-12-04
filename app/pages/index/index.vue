@@ -5,7 +5,12 @@
         <h1 class="text-3xl font-semibold">Grid Explorer</h1>
         <p class="text-muted mt-1">Build and run travel and hunting grids.</p>
       </div>
-      <UButton icon="i-lucide-plus" size="lg" @click="newGridOpen = true">New grid</UButton>
+      <div class="flex gap-2">
+        <UButton icon="i-lucide-library" size="lg" color="neutral" variant="outline" to="/library">
+          Library
+        </UButton>
+        <UButton icon="i-lucide-plus" size="lg" @click="newGridOpen = true">New grid</UButton>
+      </div>
     </header>
 
     <section aria-labelledby="grids-heading">

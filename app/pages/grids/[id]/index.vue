@@ -91,6 +91,7 @@
         <LineLayers v-model="hiddenStyles" />
         <template v-if="mode === 'edit'">
           <ResizeControls :grid="grid" @resized="moveSelection" />
+          <GridTables />
           <UButton
             icon="i-lucide-pen-line"
             :color="drawing ? 'primary' : 'neutral'"
@@ -216,6 +217,7 @@ import { partyToken } from '#shared/utils/tokens'
 import type { GridEdge, GridSize } from '#shared/utils/resize'
 import type { Point } from '#shared/schemas/grid'
 import GridMap from './components/GridMap.vue'
+import GridTables from './components/GridTables.vue'
 import LineLayers from './components/LineLayers.vue'
 import LinePanel from './components/LinePanel.vue'
 import BulkPanel from './components/BulkPanel.vue'
@@ -231,6 +233,7 @@ import TrackingSettings from './components/TrackingSettings.vue'
 import TokenPanel, { type TokenAction } from './components/TokenPanel.vue'
 import { useTokens } from './composables/useTokens'
 import { useSquareMenus } from './composables/useSquareMenus'
+import { useEncounterTables } from './composables/useEncounterTables'
 
 const route = useRoute()
 const router = useRouter()
@@ -242,6 +245,7 @@ const loadError = ref('')
 const selection = ref<string[]>([])
 const map = useTemplateRef('map')
 const { biomeItems } = useSquareMenus()
+const { tableById } = useEncounterTables()
 
 try {
   await Promise.all([
@@ -333,7 +337,7 @@ function moveTo(id: string, label: string): void {
 
 const reminderNames = {
   encounter: (id: string) => library.encounterById.get(id)?.title ?? id,
-  table: (id: string) => library.encounterTableById.get(id)?.name ?? 'the table',
+  table: (id: string) => tableById.value.get(id)?.name ?? 'the table',
 }
 
 // The clock: when a step ends, the party's square gives its "end of a clock step" reminders.

@@ -810,17 +810,6 @@ const toPx = (p: Point) => ({ x: GUTTER + p.x * SQUARE, y: GUTTER + p.y * SQUARE
 const pathData = (points: readonly Point[]) =>
   points.map((p, i) => `${i ? 'L' : 'M'}${toPx(p).x} ${toPx(p).y}`).join(' ')
 
-function strokeLook(style: LineStyle | undefined) {
-  const width = style?.width ?? 3
-  const dash =
-    style?.pattern === 'dashed'
-      ? `${width * 3} ${width * 2}`
-      : style?.pattern === 'dotted'
-        ? `0.1 ${width * 2}`
-        : undefined
-  return { color: style?.color ?? '#78716c', width, dash }
-}
-
 /** A point being dragged, or picked to move with the next click. */
 const pointDrag = ref<{ index: number; point: Point; moved: boolean }>()
 const pickedPoint = ref<number>()

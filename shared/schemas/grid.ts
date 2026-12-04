@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MAX_COLUMNS, MAX_ROWS } from '../utils/squares'
-import { colorSchema, linkSchema } from './library'
+import { colorSchema, encounterTableSchema, linkSchema } from './library'
 
 // One grid file: grids/<id>.json in the data folder.
 // Bump the version and add an upgrade step when the format changes.
@@ -225,6 +225,8 @@ export const gridSchema = newGridSchema.extend({
   tracking: trackingSettingsSchema.prefault({}),
   lines: z.array(lineSchema).default([]),
   start: startSetupSchema.optional(),
+  /** Encounter tables only this grid uses, next to the shared library's. */
+  encounterTables: z.array(encounterTableSchema).default([]),
 })
 
 /** What the grid list shows. */

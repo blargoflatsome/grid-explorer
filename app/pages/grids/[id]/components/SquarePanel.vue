@@ -59,7 +59,6 @@
 <script setup lang="ts">
 import type { Marker, Square, TimedEventTarget } from '#shared/schemas/grid'
 import { useSquareMenus } from '../composables/useSquareMenus'
-import { NONE } from '../utils/labels'
 import SquareDirections from './SquareDirections.vue'
 import SquareEncounters from './SquareEncounters.vue'
 import SquareLinks from './SquareLinks.vue'

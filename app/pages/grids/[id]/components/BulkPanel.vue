@@ -37,7 +37,6 @@
 
 <script setup lang="ts">
 import type { Marker } from '#shared/schemas/grid'
-import { NONE } from '../utils/labels'
 import { useSquareMenus } from '../composables/useSquareMenus'
 
 const props = defineProps<{ labels: string[] }>()

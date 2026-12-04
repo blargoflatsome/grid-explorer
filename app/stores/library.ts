@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { LibraryFile, LibraryKind } from '#shared/schemas/library'
+import { LIBRARY_FILE_VERSION, type LibraryFile, type LibraryKind } from '#shared/schemas/library'
 
 type Items<K extends LibraryKind> = LibraryFile<K>['items']
 
@@ -12,24 +12,43 @@ export const useLibraryStore = defineStore('library', () => {
   const lineStyles = ref<Items<'line-styles'>>([])
   const loaded = new Set<LibraryKind>()
 
+  const lists: { [K in LibraryKind]: Ref<Items<K>> } = {
+    biomes,
+    encounters,
+    'encounter-tables': encounterTables,
+    monsters,
+    'line-styles': lineStyles,
+  }
+
   const biomeById = computed(() => new Map(biomes.value.map((b) => [b.id, b])))
   const encounterById = computed(() => new Map(encounters.value.map((e) => [e.id, e])))
   const encounterTableById = computed(() => new Map(encounterTables.value.map((t) => [t.id, t])))
   const monsterById = computed(() => new Map(monsters.value.map((m) => [m.id, m])))
   const lineStyleById = computed(() => new Map(lineStyles.value.map((s) => [s.id, s])))
 
-  async function load<K extends LibraryKind>(kind: K, target: Ref<Items<K>>): Promise<void> {
+  async function load<K extends LibraryKind>(kind: K): Promise<void> {
     if (loaded.has(kind)) return
     const file = await $fetch<LibraryFile<K>>(`/api/library/${kind}`)
-    target.value = file.items
+    lists[kind].value = file.items
     loaded.add(kind)
   }
 
-  const loadBiomes = () => load('biomes', biomes)
-  const loadEncounters = () =>
-    Promise.all([load('encounters', encounters), load('encounter-tables', encounterTables)])
-  const loadMonsters = () => load('monsters', monsters)
-  const loadLineStyles = () => load('line-styles', lineStyles)
+  const loadBiomes = () => load('biomes')
+  const loadEncounters = () => Promise.all([load('encounters'), load('encounter-tables')])
+  const loadMonsters = () => load('monsters')
+  const loadLineStyles = () => load('line-styles')
+  const loadAll = () =>
+    Promise.all([loadBiomes(), loadEncounters(), loadMonsters(), loadLineStyles()])
+
+  /** Saves a whole library file. The server checks it and refuses removing a biome in use. */
+  async function save<K extends LibraryKind>(kind: K, items: Items<K>): Promise<void> {
+    const file = await $fetch<LibraryFile<K>>(`/api/library/${kind}`, {
+      method: 'PUT',
+      body: { version: LIBRARY_FILE_VERSION, items },
+    })
+    lists[kind].value = file.items
+    loaded.add(kind)
+  }
 
   return {
     biomes,
@@ -46,5 +65,7 @@ export const useLibraryStore = defineStore('library', () => {
     loadEncounters,
     loadMonsters,
     loadLineStyles,
+    loadAll,
+    save,
   }
 })
