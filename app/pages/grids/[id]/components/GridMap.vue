@@ -1,7 +1,16 @@
 <template>
   <figure>
     <p id="grid-map-help" class="text-muted mb-2 text-sm">
-      <template v-if="painting">
+      <template v-if="drawing === 'add'">
+        Click to add points; double-click or press Enter to end the line, Escape to drop it. Points
+        snap to square centres and edges; hold Alt to place them freely. With the keyboard, press
+        Space to add the focused square's centre.
+      </template>
+      <template v-else-if="drawing === 'edit'">
+        Click a line to select it, then drag its points (or click a point, then where it goes).
+        Press Delete to remove the selected line.
+      </template>
+      <template v-else-if="painting">
         Click or drag across squares to paint them. With the keyboard, use the arrow keys and press
         Enter.
       </template>
@@ -25,8 +34,12 @@
         role="group"
         :aria-label="`Map of ${grid.name}: ${grid.columns} columns by ${grid.rows} rows`"
         aria-describedby="grid-map-help"
-        class="font-sans select-none"
+        tabindex="-1"
+        class="font-sans outline-none select-none"
+        :class="{ 'cursor-crosshair': drawing === 'add' }"
         @pointerdown="onPointerDown"
+        @dblclick="onDoubleClick"
+        @keydown.self="onDrawKey($event)"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
         @pointercancel="onPointerCancel"
@@ -64,7 +77,7 @@
           :aria-label="square.ariaLabel"
           :aria-pressed="selectedSet.has(square.label)"
           class="group outline-none"
-          :class="painting ? 'cursor-crosshair' : 'cursor-pointer'"
+          :class="painting || drawing ? 'cursor-crosshair' : 'cursor-pointer'"
           @focus="active = square.label"
           @keydown="onKeydown($event, square)"
         >
@@ -142,6 +155,96 @@
             class="invisible group-focus-visible:visible"
           />
         </g>
+        <!-- Lines: roads, rivers and paths. -->
+        <g aria-hidden="true">
+          <g v-for="line in shownLines" :key="line.id">
+            <path
+              v-if="line.id === selectedLineId"
+              :d="line.d"
+              fill="none"
+              stroke="#ffffff"
+              stroke-opacity="0.85"
+              :stroke-width="line.width + 6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              pointer-events="none"
+            />
+            <path
+              :id="`line-path-${line.id}`"
+              :d="line.d"
+              fill="none"
+              :stroke="line.color"
+              :stroke-width="line.width"
+              :stroke-dasharray="line.dash"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              pointer-events="none"
+            />
+            <text
+              v-if="line.label"
+              dy="-5"
+              :fill="line.color"
+              stroke="#ffffff"
+              stroke-width="3"
+              paint-order="stroke"
+              class="text-[11px] font-semibold"
+              pointer-events="none"
+            >
+              <textPath :href="`#line-path-${line.id}`" startOffset="50%" text-anchor="middle">
+                {{ line.label }}
+              </textPath>
+            </text>
+            <path
+              v-if="drawing === 'edit'"
+              :d="line.d"
+              :data-line-id="line.id"
+              fill="none"
+              stroke="transparent"
+              stroke-width="14"
+              pointer-events="stroke"
+              class="cursor-pointer"
+            />
+          </g>
+          <template v-if="drawing === 'edit'">
+            <circle
+              v-for="handle in handles"
+              :key="handle.index"
+              :data-line-point="handle.index"
+              :cx="handle.x"
+              :cy="handle.y"
+              r="6"
+              :fill="handle.picked ? '#1c1917' : '#ffffff'"
+              stroke="#1c1917"
+              stroke-width="2"
+              class="cursor-move"
+            />
+          </template>
+          <template v-if="draftLine">
+            <path
+              :d="draftLine.d"
+              fill="none"
+              :stroke="draftLine.color"
+              :stroke-width="draftLine.width"
+              :stroke-dasharray="draftLine.dash"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              opacity="0.8"
+              pointer-events="none"
+            />
+            <circle
+              v-for="(p, i) in draftLine.points"
+              :key="i"
+              :cx="p.x"
+              :cy="p.y"
+              r="4"
+              fill="#ffffff"
+              stroke="#1c1917"
+              stroke-width="1.5"
+              pointer-events="none"
+            />
+          </template>
+        </g>
+
         <!-- Trails: a dashed outline in the token's color over a dark one, so it shows on any biome. -->
         <g aria-hidden="true" pointer-events="none">
           <template v-for="mark in trailMarks" :key="mark.key">
@@ -262,10 +365,11 @@
 
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
-import type { Grid } from '#shared/schemas/grid'
+import type { Grid, Line, Point } from '#shared/schemas/grid'
+import { samePoint, snapPoint, squareCentre, squaresCrossed } from '#shared/utils/lines'
 import { countUnits } from '#shared/utils/clock'
 import type { ShownToken } from '../composables/useTokens'
-import type { Biome } from '#shared/schemas/library'
+import type { Biome, LineStyle } from '#shared/schemas/library'
 import { MARKERS } from '#shared/utils/markers'
 import { readableTextColor } from '../utils/color'
 import { shorten } from '../utils/text'
@@ -281,6 +385,13 @@ const props = defineProps<{
   selectedTokenId?: string
   /** A token is open: a square click or Enter is for it (move, plan or trail), not selection. */
   tokenClicks?: boolean
+  lineStyleById: Map<string, LineStyle>
+  /** Line styles whose lines are hidden. */
+  hiddenStyles: string[]
+  /** The draw tool: adding a line, or selecting and editing lines. */
+  drawing?: 'add' | 'edit'
+  /** The style new lines are drawn in. */
+  drawStyleId?: string
 }>()
 /** `stroke` counts paint strokes, so one stroke is undone in one step. */
 const emit = defineEmits<{
@@ -291,12 +402,17 @@ const emit = defineEmits<{
   dropToken: [id: string, label: string]
   /** A token was clicked. */
   selectToken: [id: string]
+  addLine: [points: Point[]]
+  movePoint: [lineId: string, index: number, point: Point]
+  deleteLine: [id: string]
 }>()
 let stroke = 0
 
 /** The selected squares. One opens its panel; several open the bulk panel. */
 const selection = defineModel<string[]>('selection', { required: true })
 const selectedSet = computed(() => new Set(selection.value))
+/** The line selected with the draw tool's Edit option. */
+const selectedLineId = defineModel<string>('selectedLineId')
 
 /** Square size in px: room for the label, marker, a short title and tokens. Wide grids scroll. */
 const SQUARE = 64
@@ -345,8 +461,10 @@ function slotCentre(label: string, slot: number): { cx: number; cy: number } | u
   }
 }
 
-const width = computed(() => GUTTER + props.grid.columns * SQUARE + 1)
-const height = computed(() => GUTTER + props.grid.rows * SQUARE + 1)
+/** Room past the right and bottom edges, so lines can run off the grid there too. */
+const EDGE = 16
+const width = computed(() => GUTTER + props.grid.columns * SQUARE + EDGE)
+const height = computed(() => GUTTER + props.grid.rows * SQUARE + EDGE)
 
 const columnLetters = computed(() =>
   Array.from({ length: props.grid.columns }, (_, c) => columnLabel(c)),
@@ -400,6 +518,7 @@ const squares = computed(() => {
           hasNotes ? 'has notes' : undefined,
           ...(tokensBySquare.value.get(label) ?? []).map((t) => `${t.name} here`),
           ...(trailsBySquare.value.get(label) ?? []).map((t) => `trail of ${t.name}, ${t.age}`),
+          ...(linesBySquare.value.get(label) ?? []).map((name) => `${name} crosses`),
         ]
           .filter(Boolean)
           .join(', '),
@@ -552,6 +671,7 @@ function labelAt(event: PointerEvent, x = event.clientX, y = event.clientY): str
 
 function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0) return
+  if (props.drawing) return onDrawPointerDown(event)
   const label = labelAt(event)
   if (!label) return
   ;(event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId)
@@ -574,6 +694,7 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onPointerMove(event: PointerEvent): void {
+  if (props.drawing) return onDrawPointerMove(event)
   const drag = dragging.value
   if (!drag) return
   if (props.painting) {
@@ -611,11 +732,13 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function onPointerCancel(): void {
+  pointDrag.value = undefined
   dragging.value = undefined
   dropTarget.value = undefined
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (props.drawing) return onDrawPointerUp()
   const drag = dragging.value
   dragging.value = undefined
   dropTarget.value = undefined
@@ -646,6 +769,12 @@ const ARROWS: Record<string, [number, number]> = {
 }
 
 function onKeydown(event: KeyboardEvent, square: MapSquare): void {
+  if (onDrawKey(event, square)) {
+    // The svg's own handler is only for when it has focus itself.
+    event.stopPropagation()
+    return
+  }
+  if (props.drawing && (event.key === 'Enter' || event.key === ' ')) return
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
     if (props.painting) emit('paint', square.label, ++stroke)
@@ -673,6 +802,186 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   } else {
     keyboardAnchor = undefined
   }
+}
+
+// Lines. Points are in square units; the map draws them in px.
+
+const toPx = (p: Point) => ({ x: GUTTER + p.x * SQUARE, y: GUTTER + p.y * SQUARE })
+const pathData = (points: readonly Point[]) =>
+  points.map((p, i) => `${i ? 'L' : 'M'}${toPx(p).x} ${toPx(p).y}`).join(' ')
+
+function strokeLook(style: LineStyle | undefined) {
+  const width = style?.width ?? 3
+  const dash =
+    style?.pattern === 'dashed'
+      ? `${width * 3} ${width * 2}`
+      : style?.pattern === 'dotted'
+        ? `0.1 ${width * 2}`
+        : undefined
+  return { color: style?.color ?? '#78716c', width, dash }
+}
+
+/** A point being dragged, or picked to move with the next click. */
+const pointDrag = ref<{ index: number; point: Point; moved: boolean }>()
+const pickedPoint = ref<number>()
+
+/** A line's points, with a point being dragged in its new place. */
+function livePoints(line: Line): Point[] {
+  const drag = pointDrag.value
+  if (!drag || line.id !== selectedLineId.value) return line.points
+  return line.points.map((p, i) => (i === drag.index ? drag.point : p))
+}
+
+const visibleLines = computed(() =>
+  props.grid.lines.filter((l) => !props.hiddenStyles.includes(l.styleId)),
+)
+
+const shownLines = computed(() =>
+  visibleLines.value.map((line) => {
+    const style = props.lineStyleById.get(line.styleId)
+    return { id: line.id, d: pathData(livePoints(line)), label: style?.label, ...strokeLook(style) }
+  }),
+)
+
+/** Names of the visible lines crossing each square, for its screen-reader label. */
+const linesBySquare = computed(() => {
+  const map = new Map<string, string[]>()
+  for (const line of visibleLines.value) {
+    const name = props.lineStyleById.get(line.styleId)?.name ?? 'A line'
+    for (const label of squaresCrossed(line.points, props.grid)) {
+      const names = map.get(label) ?? []
+      if (!names.includes(name)) map.set(label, [...names, name])
+    }
+  }
+  return map
+})
+
+const handles = computed(() => {
+  const line = props.grid.lines.find((l) => l.id === selectedLineId.value)
+  if (!line) return []
+  return livePoints(line).map((p, index) => ({
+    index,
+    ...toPx(p),
+    picked: pickedPoint.value === index,
+  }))
+})
+
+// Adding a line: each click adds a point; double-click or Enter ends it.
+const draft = ref<Point[]>([])
+const hover = ref<Point>()
+
+const draftLine = computed(() => {
+  if (!draft.value.length) return undefined
+  const points = hover.value ? [...draft.value, hover.value] : draft.value
+  return {
+    d: pathData(points),
+    points: draft.value.map(toPx),
+    ...strokeLook(props.drawStyleId ? props.lineStyleById.get(props.drawStyleId) : undefined),
+  }
+})
+
+function finishDraft(): void {
+  if (draft.value.length >= 2) emit('addLine', draft.value)
+  draft.value = []
+  hover.value = undefined
+}
+
+function addDraftPoint(point: Point): void {
+  if (!samePoint(draft.value.at(-1), point)) draft.value = [...draft.value, point]
+}
+
+// Turning the tool off or picking another style keeps a line in progress.
+watch(
+  () => [props.drawing, props.drawStyleId],
+  () => finishDraft(),
+)
+watch(
+  () => props.drawing,
+  (drawing) => {
+    if (drawing !== 'edit') {
+      selectedLineId.value = undefined
+      pickedPoint.value = undefined
+    }
+  },
+)
+watch(selectedLineId, () => {
+  pickedPoint.value = undefined
+})
+
+/** The grid point under the pointer, kept within the map's margins. */
+function pointAt(event: MouseEvent, svg: Element): Point {
+  const box = svg.getBoundingClientRect()
+  const clamp = (n: number, max: number) => Math.min(Math.max(n, -GUTTER / SQUARE), max)
+  return {
+    x: clamp((event.clientX - box.left - GUTTER) / SQUARE, props.grid.columns + EDGE / SQUARE),
+    y: clamp((event.clientY - box.top - GUTTER) / SQUARE, props.grid.rows + EDGE / SQUARE),
+  }
+}
+
+function onDrawPointerDown(event: PointerEvent): void {
+  const svg = event.currentTarget as SVGSVGElement
+  const point = snapPoint(pointAt(event, svg), event.altKey)
+  if (props.drawing === 'add') {
+    addDraftPoint(point)
+    return
+  }
+  const target = event.target as Element
+  const handle = target.closest('[data-line-point]')?.getAttribute('data-line-point')
+  if (handle != null) {
+    svg.setPointerCapture(event.pointerId)
+    pointDrag.value = { index: Number(handle), point, moved: false }
+    return
+  }
+  if (pickedPoint.value !== undefined && selectedLineId.value) {
+    emit('movePoint', selectedLineId.value, pickedPoint.value, point)
+    pickedPoint.value = undefined
+    return
+  }
+  selectedLineId.value = target.closest('[data-line-id]')?.getAttribute('data-line-id') ?? undefined
+}
+
+function onDrawPointerMove(event: PointerEvent): void {
+  const point = snapPoint(pointAt(event, event.currentTarget as Element), event.altKey)
+  if (props.drawing === 'add') {
+    hover.value = draft.value.length ? point : undefined
+  } else if (pointDrag.value && !samePoint(pointDrag.value.point, point)) {
+    pointDrag.value = { ...pointDrag.value, point, moved: true }
+  }
+}
+
+function onDrawPointerUp(): void {
+  const drag = pointDrag.value
+  pointDrag.value = undefined
+  if (!drag || !selectedLineId.value) return
+  if (drag.moved) emit('movePoint', selectedLineId.value, drag.index, drag.point)
+  else pickedPoint.value = pickedPoint.value === drag.index ? undefined : drag.index
+}
+
+function onDoubleClick(): void {
+  if (props.drawing === 'add') finishDraft()
+}
+
+/** Keys for the draw tool. Returns true when the key was used. */
+function onDrawKey(event: KeyboardEvent, square?: MapSquare): boolean {
+  if (!props.drawing) return false
+  const key = event.key
+  let used = true
+  if (props.drawing === 'add') {
+    if (key === 'Enter') finishDraft()
+    else if (key === ' ' && square) addDraftPoint(squareCentre(square.column, square.row))
+    else if (key === 'Escape') draft.value = []
+    else if (key === 'Backspace' && draft.value.length) draft.value = draft.value.slice(0, -1)
+    else used = false
+  } else if ((key === 'Delete' || key === 'Backspace') && selectedLineId.value) {
+    emit('deleteLine', selectedLineId.value)
+    selectedLineId.value = undefined
+  } else if (key === 'Escape' && selectedLineId.value) {
+    selectedLineId.value = undefined
+  } else {
+    used = false
+  }
+  if (used) event.preventDefault()
+  return used
 }
 
 const biomesUsed = computed(() => {

@@ -149,6 +149,8 @@
       heading-id="run-events-heading"
     />
 
+    <SquareLines :label="label" heading-id="run-lines-heading" />
+
     <SquareNotes :label="label" />
 
     <section v-if="square.links?.length" aria-labelledby="run-links-heading" class="space-y-2">
@@ -179,6 +181,7 @@ import { MARKERS } from '#shared/utils/markers'
 import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
 import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
+import SquareLines from './SquareLines.vue'
 import SquareNotes from './SquareNotes.vue'
 import SquareTracking from './SquareTracking.vue'
 import TimedEventList from './TimedEventList.vue'

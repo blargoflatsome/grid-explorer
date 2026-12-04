@@ -67,6 +67,19 @@ export const squareSchema = z.object({
   tracking: tierTextSchema.optional(),
 })
 
+/**
+ * A point on the grid in square units from the top-left corner of A1: (0.5, 0.5) is the centre
+ * of A1. Points can lie off the grid, so lines can run off its edge.
+ */
+export const pointSchema = z.object({ x: z.number(), y: z.number() })
+
+/** A line drawn over the grid in a library line style, such as a road or a river. */
+export const lineSchema = z.object({
+  id: z.string().min(1),
+  styleId: z.string().min(1),
+  points: z.array(pointSchema).min(2),
+})
+
 /** The grid's tracking check: Success at the DC or higher, Near miss within the width below. */
 export const trackingSettingsSchema = z.object({
   dc: z.int().min(1).max(40).default(13),
@@ -200,6 +213,7 @@ export const gridSchema = newGridSchema.extend({
   timedEvents: z.array(timedEventSchema).default([]),
   log: z.array(logEntrySchema).default([]),
   tracking: trackingSettingsSchema.prefault({}),
+  lines: z.array(lineSchema).default([]),
 })
 
 /** What the grid list shows. */
@@ -234,6 +248,8 @@ export type Move = z.infer<typeof moveSchema>
 export type Direction = z.infer<typeof directionSchema>
 export type DirectionText = z.infer<typeof directionTextSchema>
 export type TierText = z.infer<typeof tierTextSchema>
+export type Point = z.infer<typeof pointSchema>
+export type Line = z.infer<typeof lineSchema>
 export type TrackingSettings = z.infer<typeof trackingSettingsSchema>
 
 /** A grid file that could not be read, shown on the grid list so it is never silently lost. */

@@ -5,12 +5,15 @@ import {
   tokenSchema,
   type Clock,
   type Grid,
+  type Line,
+  type Point,
   type RollRecord,
   type Square,
   type TimedEvent,
   type Token,
   type TrackingSettings,
 } from '#shared/schemas/grid'
+import { resizeLines } from '#shared/utils/lines'
 import { advanceClock, rewindClock, withClockSettings } from '#shared/utils/clock'
 import { moveToken as moved, nextMonsterNumber, stampTrail, tokenLook } from '#shared/utils/tokens'
 import {
@@ -158,6 +161,7 @@ export const useGridStore = defineStore('grid', () => {
       tokens: resizeTokens(g.tokens, g, edge, count),
       timedEvents: resizeTimedEvents(g.timedEvents, g, edge, count),
       log: resizeLog(g.log, g, edge, count),
+      lines: resizeLines(g.lines, edge, count),
     })
     scheduleSave()
     return true
@@ -290,6 +294,37 @@ export const useGridStore = defineStore('grid', () => {
     scheduleSave()
   }
 
+  // Lines drawn over the grid.
+
+  function addLine(styleId: string, points: Point[]): Line | undefined {
+    const g = grid.value
+    if (!g || points.length < 2) return undefined
+    const line = { id: `line-${Date.now().toString(36)}`, styleId, points }
+    record(g)
+    g.lines = [...g.lines, line]
+    scheduleSave()
+    return line
+  }
+
+  function updateLine(id: string, change: Partial<Omit<Line, 'id'>>): void {
+    const g = grid.value
+    const line = g?.lines.find((l) => l.id === id)
+    if (!g || !line) return
+    const next = { ...line, ...change }
+    if (JSON.stringify(next) === JSON.stringify(line)) return
+    record(g)
+    g.lines = g.lines.map((l) => (l.id === id ? next : l))
+    scheduleSave()
+  }
+
+  function removeLine(id: string): void {
+    const g = grid.value
+    if (!g?.lines.some((l) => l.id === id)) return
+    record(g)
+    g.lines = g.lines.filter((l) => l.id !== id)
+    scheduleSave()
+  }
+
   function addTimedEvent(fields: Omit<TimedEvent, 'id'>): void {
     const g = grid.value
     if (!g) return
@@ -376,6 +411,9 @@ export const useGridStore = defineStore('grid', () => {
     stepClock,
     setClockSettings,
     setTracking,
+    addLine,
+    updateLine,
+    removeLine,
     addTimedEvent,
     removeTimedEvent,
     undo,

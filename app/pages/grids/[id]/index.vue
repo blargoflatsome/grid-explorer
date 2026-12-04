@@ -87,8 +87,18 @@
           </UTooltip>
         </div>
         <TrackingSettings :settings="grid.tracking" :editable="mode === 'edit'" />
+        <LineLayers v-model="hiddenStyles" />
         <template v-if="mode === 'edit'">
           <ResizeControls :grid="grid" @resized="moveSelection" />
+          <UButton
+            icon="i-lucide-pen-line"
+            :color="drawing ? 'primary' : 'neutral'"
+            :variant="drawing ? 'solid' : 'outline'"
+            :aria-pressed="Boolean(drawing)"
+            @click="toggleDrawing"
+          >
+            Draw lines
+          </UButton>
           <UButton
             icon="i-lucide-paintbrush"
             :color="painting ? 'primary' : 'neutral'"
@@ -125,6 +135,7 @@
         <GridMap
           ref="map"
           v-model:selection="selection"
+          v-model:selected-line-id="selectedLineId"
           :grid="grid"
           :biome-by-id="library.biomeById"
           :painting="painting"
@@ -132,18 +143,32 @@
           :tokens="tokens"
           :selected-token-id="selectedTokenId"
           :token-clicks="Boolean(selectedTokenId) && !painting"
+          :line-style-by-id="library.lineStyleById"
+          :hidden-styles="hiddenStyles"
+          :drawing="drawing"
+          :draw-style-id="drawStyleId"
           class="min-w-0 flex-1"
           @square-action="onSquareAction"
           @drop-token="moveTo"
           @select-token="selectToken"
           @paint="paint"
+          @add-line="addLine"
+          @move-point="movePoint"
+          @delete-line="gridStore.removeLine"
         />
 
         <aside
           aria-label="Square details"
           class="border-default sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto rounded-lg border p-4"
         >
-          <p v-if="painting" class="text-muted">
+          <LinePanel
+            v-if="drawing"
+            v-model:tool="drawing"
+            v-model:style-id="drawStyleId"
+            v-model:selected-id="selectedLineId"
+            @close="drawing = undefined"
+          />
+          <p v-else-if="painting" class="text-muted">
             Painting with {{ library.biomeById.get(paintBiomeId)?.name }}. Turn off Paint biomes to
             open squares again.
           </p>
@@ -188,7 +213,10 @@ import { PARTY_TOKEN_ID } from '#shared/schemas/grid'
 import { squareReminders } from '#shared/utils/square-content'
 import { partyToken } from '#shared/utils/tokens'
 import type { GridEdge, GridSize } from '#shared/utils/resize'
+import type { Point } from '#shared/schemas/grid'
 import GridMap from './components/GridMap.vue'
+import LineLayers from './components/LineLayers.vue'
+import LinePanel from './components/LinePanel.vue'
 import BulkPanel from './components/BulkPanel.vue'
 import ClockAlerts, { type StepReminders } from './components/ClockAlerts.vue'
 import SessionClock from './components/SessionClock.vue'
@@ -219,6 +247,7 @@ try {
     library.loadBiomes(),
     library.loadEncounters(),
     library.loadMonsters(),
+    library.loadLineStyles(),
   ])
 } catch (error) {
   loadError.value = errorMessage(error)
@@ -230,6 +259,7 @@ const mode = computed({
   set: (value: 'edit' | 'run') => {
     if (value === 'run') {
       painting.value = false
+      drawing.value = undefined
       selection.value = selection.value.slice(0, 1)
     }
     void router.replace({ query: { ...route.query, mode: value === 'run' ? 'run' : undefined } })
@@ -252,6 +282,7 @@ const toast = useToast()
 
 function selectToken(id: string | undefined): void {
   if (id && painting.value) painting.value = false
+  if (id) drawing.value = undefined
   if (id !== selectedTokenId.value) tokenAction.value = 'move'
   selectedTokenId.value = id
 }
@@ -325,6 +356,7 @@ const paintBiomeId = ref('')
 function togglePainting(): void {
   painting.value = !painting.value
   if (!painting.value) return
+  drawing.value = undefined
   selection.value = []
   selectedTokenId.value = undefined
   // Start with a biome other than the grid's default, so the first stroke shows.
@@ -339,6 +371,41 @@ function paint(label: string, stroke: number): void {
     gridStore.updateSquare(label, { biomeId: paintBiomeId.value }, { mergeKey: `paint:${stroke}` })
   }
 }
+
+// Drawing: roads, rivers and paths over the grid, in Edit mode. Layers show or hide each style.
+const drawing = ref<'add' | 'edit'>()
+const drawStyleId = ref('')
+const selectedLineId = ref<string>()
+const hiddenStyles = ref<string[]>([])
+
+function toggleDrawing(): void {
+  drawing.value = drawing.value ? undefined : 'add'
+  if (!drawing.value) return
+  painting.value = false
+  selection.value = []
+  selectedTokenId.value = undefined
+  drawStyleId.value ||= library.lineStyles[0]?.id ?? ''
+}
+
+function addLine(points: Point[]): void {
+  if (!drawStyleId.value) return
+  gridStore.addLine(drawStyleId.value, points)
+  moveMessage.value = `Line added with ${points.length} points`
+}
+
+function movePoint(lineId: string, index: number, point: Point): void {
+  const line = grid.value?.lines.find((l) => l.id === lineId)
+  if (!line) return
+  gridStore.updateLine(lineId, { points: line.points.map((p, i) => (i === index ? point : p)) })
+}
+
+// A line removed by Undo is no longer selected.
+watch(
+  () => selectedLineId.value && !grid.value?.lines.some((l) => l.id === selectedLineId.value),
+  (gone) => {
+    if (gone) selectedLineId.value = undefined
+  },
+)
 
 // Undo and Redo. In a text field, Ctrl+Z is the field's own undo.
 const historyMessage = ref('')

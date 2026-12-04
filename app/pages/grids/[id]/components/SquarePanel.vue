@@ -48,6 +48,8 @@
 
     <SquareTracking :label="label" editable heading-id="square-tracking-heading" />
 
+    <SquareLines :label="label" heading-id="square-lines-heading" />
+
     <SquareNotes :label="label" />
 
     <SquareLinks :label="label" />
@@ -61,6 +63,7 @@ import { NONE } from '../utils/labels'
 import SquareDirections from './SquareDirections.vue'
 import SquareEncounters from './SquareEncounters.vue'
 import SquareLinks from './SquareLinks.vue'
+import SquareLines from './SquareLines.vue'
 import SquareNotes from './SquareNotes.vue'
 import SquareTracking from './SquareTracking.vue'
 import TimedEventList from './TimedEventList.vue'
