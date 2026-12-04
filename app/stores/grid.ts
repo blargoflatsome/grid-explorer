@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia'
-import { ROLL_HISTORY_LIMIT, type Grid, type RollRecord, type Square } from '#shared/schemas/grid'
-import { resizeSquares, type GridEdge } from '#shared/utils/resize'
+import {
+  PARTY_TOKEN_ID,
+  ROLL_HISTORY_LIMIT,
+  tokenSchema,
+  type Grid,
+  type RollRecord,
+  type Square,
+  type Token,
+} from '#shared/schemas/grid'
+import { moveToken as moved, nextMonsterNumber, stampTrail } from '#shared/utils/tokens'
+import { resizeSquares, resizeTokens, type GridEdge } from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
 
 /** How long after the last change the grid is saved. */
@@ -134,9 +143,84 @@ export const useGridStore = defineStore('grid', () => {
     const result = resizeSquares(g.squares, g, edge, count)
     if (!result) return false
     record(g)
-    Object.assign(g, result.size, { squares: result.squares })
+    const tokens = resizeTokens(g.tokens, g, edge, count)
+    Object.assign(g, result.size, { squares: result.squares, tokens })
     scheduleSave()
     return true
+  }
+
+  // Tokens: the party, monsters and one-off markers on the grid.
+
+  /** Replaces the token list. Does nothing if nothing changed, so Undo skips it. */
+  function setTokens(next: Token[], options?: ChangeOptions): void {
+    const g = grid.value
+    if (!g || JSON.stringify(next) === JSON.stringify(g.tokens)) return
+    record(g, options)
+    g.tokens = next
+    scheduleSave()
+  }
+
+  const token = (id: string) => grid.value?.tokens.find((t) => t.id === id)
+
+  function updateToken(id: string, change: (token: Token) => Token, options?: ChangeOptions): void {
+    const g = grid.value
+    if (g)
+      setTokens(
+        g.tokens.map((t) => (t.id === id ? change(t) : t)),
+        options,
+      )
+  }
+
+  function addToken(fields: Omit<Token, 'hidden' | 'history' | 'trail'>): Token | undefined {
+    const g = grid.value
+    if (!g || token(fields.id)) return undefined
+    const added = tokenSchema.parse(fields)
+    setTokens([...g.tokens, added])
+    return added
+  }
+
+  const placeParty = (square: string) => addToken({ id: PARTY_TOKEN_ID, kind: 'party', square })
+
+  /** Places the next free copy of a monster type, or returns undefined if all are placed. */
+  function placeMonster(typeId: string, square: string): Token | undefined {
+    const g = grid.value
+    const type = useLibraryStore().monsterById.get(typeId)
+    if (!g || !type) return undefined
+    const number = nextMonsterNumber(g.tokens, typeId, type.maxCount)
+    if (!number) return undefined
+    return addToken({ id: `${typeId}-${number}`, kind: 'monster', typeId, number, square })
+  }
+
+  function placeCustom(
+    fields: { name: string; letters: string; color: string },
+    square: string,
+  ): Token | undefined {
+    return addToken({ id: `custom-${Date.now().toString(36)}`, kind: 'custom', ...fields, square })
+  }
+
+  function removeToken(id: string): void {
+    const g = grid.value
+    if (g) setTokens(g.tokens.filter((t) => t.id !== id))
+  }
+
+  /** Moves a token, stamping the move (and its trail, if its type leaves one) with the clock. */
+  function moveToken(id: string, to: string): void {
+    const g = grid.value
+    if (!g) return
+    const leavesTrail = (t: Token) =>
+      t.kind === 'monster' &&
+      Boolean(useLibraryStore().monsterById.get(t.typeId ?? '')?.leavesTrail)
+    updateToken(id, (t) => moved(t, to, g.clock.current, leavesTrail(t)))
+  }
+
+  /** Adds a square to a trail laid by hand, oldest first, and stamps the whole trail again. */
+  function extendTrail(id: string, square: string): void {
+    const g = grid.value
+    if (!g) return
+    updateToken(id, (t) => ({
+      ...t,
+      trail: stampTrail([...t.trail.map((s) => s.square), square], g.clock.current),
+    }))
   }
 
   /** Adds a roll or pick to the grid's history, dropping the oldest past the limit. */
@@ -206,6 +290,14 @@ export const useGridStore = defineStore('grid', () => {
     updateSquare,
     updateSquares,
     resize,
+    token,
+    updateToken,
+    placeParty,
+    placeMonster,
+    placeCustom,
+    removeToken,
+    moveToken,
+    extendTrail,
     addRoll,
     undo,
     redo,

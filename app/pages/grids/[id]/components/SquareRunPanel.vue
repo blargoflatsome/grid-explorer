@@ -109,6 +109,22 @@
         :title="lastRoll.title"
         :description="lastRoll.result"
       />
+      <UButton
+        v-if="rolledMonster"
+        icon="i-lucide-paw-print"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        class="mt-2"
+        :disabled="!canPlaceMonster"
+        @click="placeRolledMonster"
+      >
+        {{
+          canPlaceMonster
+            ? `Place ${rolledMonster.name} on ${label}`
+            : `All ${rolledMonster.name} tokens are placed`
+        }}
+      </UButton>
     </div>
 
     <section v-if="directions.length" aria-labelledby="run-directions-heading" class="space-y-3">
@@ -151,6 +167,7 @@ import { directionSchema, type EncounterWhen } from '#shared/schemas/grid'
 import type { Die } from '#shared/schemas/library'
 import { MARKERS } from '#shared/utils/markers'
 import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
+import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
 import SquareNotes from './SquareNotes.vue'
 
@@ -208,17 +225,21 @@ const directions = computed(() =>
 )
 
 // Rolls and picks: shown here and kept in the grid's roll history.
-const lastRoll = ref<{ title: string; result: string }>()
+const lastRoll = ref<{ title: string; result: string; monsterTypeId?: string }>()
 const picked = ref<string>()
 
-function log(title: string, result: string): void {
-  lastRoll.value = { title, result }
+function log(title: string, result: string, monsterTypeId?: string): void {
+  lastRoll.value = { title, result, monsterTypeId }
   gridStore.addRoll({ square: props.label, title, result })
 }
 
 function pick(option: { encounterId: string; title: string; description: string }): void {
   picked.value = option.encounterId
-  log('Story option', option.description ? `${option.title}: ${option.description}` : option.title)
+  log(
+    'Story option',
+    option.description ? `${option.title}: ${option.description}` : option.title,
+    library.encounterById.get(option.encounterId)?.monsterTypeId,
+  )
 }
 
 function rollEncounterTable(): void {
@@ -236,7 +257,20 @@ function rollEncounterTable(): void {
     : result.encounterId
       ? `Unknown encounter (${result.encounterId})`
       : (result.problem ?? 'No result.')
-  log(`Rolled on ${table.value.name}`, `${steps}. ${outcome}`)
+  log(`Rolled on ${table.value.name}`, `${steps}. ${outcome}`, encounter?.monsterTypeId)
+}
+
+// A rolled or picked encounter that links a monster type can place it here with one click.
+const rolledMonster = computed(() =>
+  lastRoll.value?.monsterTypeId ? library.monsterById.get(lastRoll.value.monsterTypeId) : undefined,
+)
+const canPlaceMonster = computed(() => {
+  const type = rolledMonster.value
+  return Boolean(type && nextMonsterNumber(gridStore.grid?.tokens ?? [], type.id, type.maxCount))
+})
+
+function placeRolledMonster(): void {
+  if (rolledMonster.value) gridStore.placeMonster(rolledMonster.value.id, props.label)
 }
 
 function rollBiomeRule(): void {

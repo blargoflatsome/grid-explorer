@@ -1,3 +1,4 @@
+import type { Token } from '../schemas/grid'
 import { MAX_COLUMNS, MAX_ROWS, parseSquareLabel, squareLabel } from './squares'
 
 /** An edge of the grid where rows or columns are added or removed. */
@@ -80,4 +81,48 @@ export function resizeSquares<T>(
     if (to) moved[to] = square
   }
   return { size: next, squares: moved }
+}
+
+/** Where a square ends up after a resize. A square that is removed moves to the nearest one left. */
+export function movedOrNearestLabel(
+  label: string,
+  size: GridSize,
+  edge: GridEdge,
+  count: number,
+): string | undefined {
+  const square = parseSquareLabel(label)
+  const next = resizedSize(size, edge, count)
+  if (!square || !next) return undefined
+  let { column, row } = square
+  if (edge === 'left') column += count
+  if (edge === 'top') row += count
+  const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max - 1)
+  return squareLabel(clamp(column, next.columns), clamp(row, next.rows))
+}
+
+/**
+ * Moves tokens with a resize. A token on a removed square moves to the nearest square left.
+ * Trail steps, moves and planned moves on removed squares are dropped.
+ */
+export function resizeTokens(
+  tokens: readonly Token[],
+  size: GridSize,
+  edge: GridEdge,
+  count: number,
+): Token[] {
+  const move = (label: string) => movedLabel(label, size, edge, count)
+  return tokens.map((token) => ({
+    ...token,
+    square: movedOrNearestLabel(token.square, size, edge, count) ?? token.square,
+    history: token.history.flatMap((m) => {
+      const from = move(m.from)
+      const to = move(m.to)
+      return from && to ? [{ ...m, from, to }] : []
+    }),
+    trail: token.trail.flatMap((t) => {
+      const square = move(t.square)
+      return square ? [{ ...t, square }] : []
+    }),
+    plannedMove: token.plannedMove ? move(token.plannedMove) : undefined,
+  }))
 }

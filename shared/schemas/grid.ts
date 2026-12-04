@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MAX_COLUMNS, MAX_ROWS } from '../utils/squares'
-import { linkSchema } from './library'
+import { colorSchema, linkSchema } from './library'
 
 // One grid file: grids/<id>.json in the data folder.
 // Bump the version and add an upgrade step when the format changes.
@@ -75,6 +75,65 @@ export const rollRecordSchema = z.object({
   result: z.string(),
 })
 
+/**
+ * The session clock: a row of boxes in a unit you name. `current` is how many steps have
+ * passed, from 0 (the start) to `length`.
+ */
+export const clockSchema = z.object({
+  unit: z.string().trim().min(1).max(20).default('hours'),
+  length: z.int().min(1).max(100).default(12),
+  current: z.int().min(0).default(0),
+  /** An optional final box, such as "Dusk", with what happens when the clock reaches it. */
+  deadline: z
+    .object({ label: z.string().trim().min(1).max(40), note: z.string().default('') })
+    .optional(),
+})
+
+/** The party token's id. A grid has at most one. */
+export const PARTY_TOKEN_ID = 'party'
+
+export const tokenKindSchema = z.enum(['party', 'monster', 'custom'])
+
+/**
+ * A square a tracked token left behind, stamped with the clock step it left.
+ * Steps can be below 0 for a trail laid by hand from before the session.
+ */
+export const trailStepSchema = z.object({ square: squareKeySchema, step: z.int() })
+
+/** One move of a token, made at a clock step. */
+export const moveSchema = z.object({ from: squareKeySchema, to: squareKeySchema, step: z.int() })
+
+/**
+ * A marker on the grid. Monster tokens take their name, letters and color from their library
+ * type, so a change there shows here. Party and one-off tokens keep their own.
+ */
+export const tokenSchema = z.object({
+  id: z.string().min(1),
+  kind: tokenKindSchema,
+  /** Monster tokens: the library type and the copy number, as in W1, W2. */
+  typeId: z.string().min(1).optional(),
+  number: z.int().min(1).optional(),
+  /** One-off tokens. */
+  name: z.string().trim().min(1).max(60).optional(),
+  letters: z.string().trim().min(1).max(3).optional(),
+  color: colorSchema.optional(),
+  square: squareKeySchema,
+  hidden: z.boolean().default(false),
+  /** Every move, oldest first. */
+  history: z.array(moveSchema).default([]),
+  /** Squares left behind, oldest first. Only for types that leave a trail, or laid by hand. */
+  trail: z.array(trailStepSchema).default([]),
+  /** Where the token will move next, shown faintly on the grid. */
+  plannedMove: squareKeySchema.optional(),
+})
+
+/** The fields of a one-off token, such as a named NPC. */
+export const customTokenSchema = z.object({
+  name: z.string().trim().min(1, 'Give the token a name').max(60),
+  letters: z.string().trim().min(1, 'Give it 1 to 3 letters').max(3, 'At most 3 letters'),
+  color: colorSchema,
+})
+
 export const gridNameSchema = z.string().trim().min(1, 'Give the grid a name').max(80)
 
 /** The fields chosen when making a new grid. */
@@ -93,6 +152,8 @@ export const gridSchema = newGridSchema.extend({
   updatedAt: z.iso.datetime(),
   squares: z.record(squareKeySchema, squareSchema).default({}),
   rolls: z.array(rollRecordSchema).max(ROLL_HISTORY_LIMIT).default([]),
+  clock: clockSchema.prefault({}),
+  tokens: z.array(tokenSchema).default([]),
 })
 
 /** What the grid list shows. */
@@ -114,6 +175,12 @@ export type Square = z.infer<typeof squareSchema>
 export type EncounterWhen = z.infer<typeof encounterWhenSchema>
 export type Marker = z.infer<typeof markerSchema>
 export type RollRecord = z.infer<typeof rollRecordSchema>
+export type Clock = z.infer<typeof clockSchema>
+export type Token = z.infer<typeof tokenSchema>
+export type CustomToken = z.infer<typeof customTokenSchema>
+export type TokenKind = z.infer<typeof tokenKindSchema>
+export type TrailStep = z.infer<typeof trailStepSchema>
+export type Move = z.infer<typeof moveSchema>
 export type Direction = z.infer<typeof directionSchema>
 export type DirectionText = z.infer<typeof directionTextSchema>
 

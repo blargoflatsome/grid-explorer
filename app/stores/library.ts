@@ -8,11 +8,13 @@ export const useLibraryStore = defineStore('library', () => {
   const biomes = ref<Items<'biomes'>>([])
   const encounters = ref<Items<'encounters'>>([])
   const encounterTables = ref<Items<'encounter-tables'>>([])
+  const monsters = ref<Items<'monsters'>>([])
   const loaded = new Set<LibraryKind>()
 
   const biomeById = computed(() => new Map(biomes.value.map((b) => [b.id, b])))
   const encounterById = computed(() => new Map(encounters.value.map((e) => [e.id, e])))
   const encounterTableById = computed(() => new Map(encounterTables.value.map((t) => [t.id, t])))
+  const monsterById = computed(() => new Map(monsters.value.map((m) => [m.id, m])))
 
   async function load<K extends LibraryKind>(kind: K, target: Ref<Items<K>>): Promise<void> {
     if (loaded.has(kind)) return
@@ -24,15 +26,19 @@ export const useLibraryStore = defineStore('library', () => {
   const loadBiomes = () => load('biomes', biomes)
   const loadEncounters = () =>
     Promise.all([load('encounters', encounters), load('encounter-tables', encounterTables)])
+  const loadMonsters = () => load('monsters', monsters)
 
   return {
     biomes,
     encounters,
     encounterTables,
+    monsters,
     biomeById,
     encounterById,
     encounterTableById,
+    monsterById,
     loadBiomes,
     loadEncounters,
+    loadMonsters,
   }
 })

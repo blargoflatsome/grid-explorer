@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   GRID_FILE_VERSION,
   gridIdSchema,
+  clockSchema,
   gridSchema,
   upgradeGridFile,
   type Grid,
@@ -60,6 +61,8 @@ export async function createGrid(fields: NewGrid, squares: Grid['squares'] = {})
     updatedAt: now,
     squares,
     rolls: [],
+    clock: clockSchema.parse({}),
+    tokens: [],
   }
   await saveGrid(grid)
   return grid

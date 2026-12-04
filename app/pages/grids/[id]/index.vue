@@ -108,7 +108,14 @@
         </template>
       </div>
 
+      <TokenBar
+        :selected-id="selectedTokenId"
+        :target-square="selection[0] ?? 'A1'"
+        @select="selectToken"
+      />
+
       <p class="sr-only" role="status">{{ historyMessage }}</p>
+      <p class="sr-only" role="status">{{ moveMessage }}</p>
 
       <div class="flex items-start gap-6">
         <GridMap
@@ -118,7 +125,13 @@
           :biome-by-id="library.biomeById"
           :painting="painting"
           :single-select="mode === 'run'"
+          :tokens="tokens"
+          :selected-token-id="selectedTokenId"
+          :token-clicks="Boolean(selectedTokenId) && !painting"
           class="min-w-0 flex-1"
+          @square-action="onSquareAction"
+          @drop-token="moveTo"
+          @select-token="selectToken"
           @paint="paint"
         />
 
@@ -130,6 +143,14 @@
             Painting with {{ library.biomeById.get(paintBiomeId)?.name }}. Turn off Paint biomes to
             open squares again.
           </p>
+          <TokenPanel
+            v-else-if="selectedTokenId"
+            :key="selectedTokenId"
+            v-model:action="tokenAction"
+            :token-id="selectedTokenId"
+            :mode="mode"
+            @close="selectToken(undefined)"
+          />
           <template v-else-if="mode === 'run'">
             <SquareRunPanel
               v-if="selection.length === 1"
@@ -159,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import { PARTY_TOKEN_ID } from '#shared/schemas/grid'
 import type { GridEdge, GridSize } from '#shared/utils/resize'
 import GridMap from './components/GridMap.vue'
 import BulkPanel from './components/BulkPanel.vue'
@@ -166,6 +188,9 @@ import ResizeControls from './components/ResizeControls.vue'
 import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
 import SquareRunPanel from './components/SquareRunPanel.vue'
+import TokenBar from './components/TokenBar.vue'
+import TokenPanel, { type TokenAction } from './components/TokenPanel.vue'
+import { useTokens } from './composables/useTokens'
 import { useSquareMenus } from './composables/useSquareMenus'
 
 const route = useRoute()
@@ -184,6 +209,7 @@ try {
     gridStore.load(String(route.params.id)),
     library.loadBiomes(),
     library.loadEncounters(),
+    library.loadMonsters(),
   ])
 } catch (error) {
   loadError.value = errorMessage(error)
@@ -207,6 +233,72 @@ function closePanel(): void {
   if (label) nextTick(() => map.value?.focusSquare(label))
 }
 
+// Tokens: open one from the token bar or the map, then click squares to move it, plan its next
+// move or lay its trail. Any token can also be dragged.
+const { tokens, tokenById } = useTokens()
+const selectedTokenId = ref<string>()
+const tokenAction = ref<TokenAction>('move')
+const moveMessage = ref('')
+const toast = useToast()
+
+function selectToken(id: string | undefined): void {
+  if (id && painting.value) painting.value = false
+  if (id !== selectedTokenId.value) tokenAction.value = 'move'
+  selectedTokenId.value = id
+}
+
+// A token removed by Undo closes its panel.
+watch(
+  () => selectedTokenId.value && !gridStore.token(selectedTokenId.value),
+  (gone) => {
+    if (gone) selectedTokenId.value = undefined
+  },
+)
+
+function onSquareAction(label: string): void {
+  const id = selectedTokenId.value
+  if (!id) return
+  if (tokenAction.value === 'plan') {
+    gridStore.updateToken(id, (t) => ({
+      ...t,
+      plannedMove: t.square === label ? undefined : label,
+    }))
+    moveMessage.value = `Next move planned: ${label}`
+  } else if (tokenAction.value === 'trail') {
+    gridStore.extendTrail(id, label)
+    moveMessage.value = `Trail step added: ${label}`
+  } else {
+    moveTo(id, label)
+  }
+}
+
+/** Moves a token. When the party enters a square, its "on entering" reminders show. */
+function moveTo(id: string, label: string): void {
+  gridStore.moveToken(id, label)
+  const name = tokenById.value.get(id)?.name ?? 'Token'
+  moveMessage.value = `${name} moved to ${label}`
+  if (id !== PARTY_TOKEN_ID) return
+  const square = gridStore.square(label)
+  const reminders = [
+    ...(square.encounters ?? [])
+      .filter((e) => e.when === 'entering')
+      .map((e) => library.encounterById.get(e.encounterId)?.title ?? e.encounterId),
+    ...(square.encounterTable?.when === 'entering'
+      ? [
+          `Roll on ${library.encounterTableById.get(square.encounterTable.tableId)?.name ?? 'the table'}`,
+        ]
+      : []),
+  ]
+  if (reminders.length) {
+    toast.add({
+      title: `The party entered ${label}`,
+      description: reminders.join(' · '),
+      icon: 'i-lucide-bell',
+      color: 'warning',
+    })
+  }
+}
+
 // Paint mode: pick a biome, then click or drag across squares to paint them.
 const painting = ref(false)
 const paintBiomeId = ref('')
@@ -215,6 +307,7 @@ function togglePainting(): void {
   painting.value = !painting.value
   if (!painting.value) return
   selection.value = []
+  selectedTokenId.value = undefined
   // Start with a biome other than the grid's default, so the first stroke shows.
   paintBiomeId.value ||=
     library.biomes.find((b) => b.id !== grid.value?.defaultBiomeId)?.id ??

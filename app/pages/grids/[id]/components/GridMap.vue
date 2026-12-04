@@ -5,6 +5,10 @@
         Click or drag across squares to paint them. With the keyboard, use the arrow keys and press
         Enter.
       </template>
+      <template v-else-if="tokenClicks">
+        Click a square, or use the arrow keys and press Enter, to use it for the open token. Drag
+        any token to move it.
+      </template>
       <template v-else-if="singleSelect">
         Click a square, or use the arrow keys and press Enter, to open it.
       </template>
@@ -25,7 +29,7 @@
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
-        @pointercancel="dragging = undefined"
+        @pointercancel="onPointerCancel"
       >
         <!-- Column letters and row numbers -->
         <text
@@ -138,6 +142,103 @@
             class="invisible group-focus-visible:visible"
           />
         </g>
+        <!-- Trails: a dashed outline in the token's color over a dark one, so it shows on any biome. -->
+        <g aria-hidden="true" pointer-events="none">
+          <template v-for="mark in trailMarks" :key="mark.key">
+            <rect
+              :x="mark.x + mark.inset"
+              :y="mark.y + mark.inset"
+              :width="SQUARE - mark.inset * 2"
+              :height="SQUARE - mark.inset * 2"
+              fill="none"
+              stroke="#1c1917"
+              stroke-opacity="0.7"
+              stroke-width="4.5"
+            />
+            <rect
+              :x="mark.x + mark.inset"
+              :y="mark.y + mark.inset"
+              :width="SQUARE - mark.inset * 2"
+              :height="SQUARE - mark.inset * 2"
+              fill="none"
+              :stroke="mark.color"
+              stroke-width="2.5"
+              stroke-dasharray="6 3"
+            />
+          </template>
+
+          <!-- Planned moves: a faint copy of the token on the square it moves to next. -->
+          <g v-for="mark in plannedMarks" :key="mark.key" opacity="0.55">
+            <circle
+              :cx="mark.cx"
+              :cy="mark.cy"
+              :r="TOKEN_RADIUS"
+              :fill="mark.color"
+              stroke="#1c1917"
+              stroke-width="1.5"
+              stroke-dasharray="3 2"
+            />
+            <text
+              :x="mark.cx"
+              :y="mark.cy + 3.5"
+              text-anchor="middle"
+              :fill="mark.textColor"
+              class="text-[9px] font-bold"
+            >
+              {{ mark.letters }}
+            </text>
+          </g>
+        </g>
+
+        <!-- Tokens. Drag one to move it; click one to open it. -->
+        <g
+          v-for="mark in tokenMarks"
+          :key="mark.key"
+          :data-token-id="mark.id"
+          aria-hidden="true"
+          :class="painting ? '' : 'cursor-grab'"
+        >
+          <circle
+            v-if="mark.selected"
+            :cx="mark.cx"
+            :cy="mark.cy"
+            :r="TOKEN_RADIUS + 3"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="2.5"
+          />
+          <circle
+            :cx="mark.cx"
+            :cy="mark.cy"
+            :r="TOKEN_RADIUS"
+            :fill="mark.color"
+            stroke="#1c1917"
+            :stroke-width="mark.selected ? 2.5 : 1.5"
+          />
+          <text
+            :x="mark.cx"
+            :y="mark.cy + 3.5"
+            text-anchor="middle"
+            :fill="mark.textColor"
+            class="text-[9px] font-bold"
+          >
+            {{ mark.letters }}
+          </text>
+        </g>
+
+        <!-- Where a dragged token will land. -->
+        <rect
+          v-if="dropSquare"
+          :x="dropSquare.x + 1"
+          :y="dropSquare.y + 1"
+          :width="SQUARE - 2"
+          :height="SQUARE - 2"
+          fill="none"
+          stroke="#ffffff"
+          stroke-width="3"
+          aria-hidden="true"
+          pointer-events="none"
+        />
       </svg>
     </div>
 
@@ -162,6 +263,8 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
 import type { Grid } from '#shared/schemas/grid'
+import { countUnits } from '#shared/utils/clock'
+import type { ShownToken } from '../composables/useTokens'
 import type { Biome } from '#shared/schemas/library'
 import { MARKERS } from '#shared/utils/markers'
 import { readableTextColor } from '../utils/color'
@@ -174,9 +277,21 @@ const props = defineProps<{
   painting?: boolean
   /** Run mode: one square at a time, no Shift or drag selection. */
   singleSelect?: boolean
+  tokens: ShownToken[]
+  selectedTokenId?: string
+  /** A token is open: a square click or Enter is for it (move, plan or trail), not selection. */
+  tokenClicks?: boolean
 }>()
 /** `stroke` counts paint strokes, so one stroke is undone in one step. */
-const emit = defineEmits<{ paint: [label: string, stroke: number] }>()
+const emit = defineEmits<{
+  paint: [label: string, stroke: number]
+  /** A square was clicked or picked with Enter while a token is open. */
+  squareAction: [label: string]
+  /** A token was dragged onto a square. */
+  dropToken: [id: string, label: string]
+  /** A token was clicked. */
+  selectToken: [id: string]
+}>()
 let stroke = 0
 
 /** The selected squares. One opens its panel; several open the bulk panel. */
@@ -190,6 +305,45 @@ const GUTTER = 32
 /** Characters of the title that fit on a square. */
 const TITLE_LENGTH = 8
 const UNKNOWN_COLOR = '#d6d3d1'
+const TOKEN_RADIUS = 9
+/** Tokens drawn side by side on one square; more show as "+n". */
+const TOKEN_SLOTS = 3
+
+/** Visible tokens on each square, in list order. */
+const tokensBySquare = computed(() => {
+  const map = new Map<string, ShownToken[]>()
+  for (const t of props.tokens) {
+    if (t.token.hidden) continue
+    map.set(t.token.square, [...(map.get(t.token.square) ?? []), t])
+  }
+  return map
+})
+
+/** Trail steps of visible tokens on each square, with their age. */
+const trailsBySquare = computed(() => {
+  const map = new Map<string, { name: string; color: string; age: string }[]>()
+  for (const t of props.tokens) {
+    if (t.token.hidden) continue
+    for (const step of t.token.trail) {
+      const age = countUnits(props.grid.clock.current - step.step, props.grid.clock.unit)
+      map.set(step.square, [
+        ...(map.get(step.square) ?? []),
+        { name: t.name, color: t.color, age: `${age} old` },
+      ])
+    }
+  }
+  return map
+})
+
+/** The centre of a token slot on a square. */
+function slotCentre(label: string, slot: number): { cx: number; cy: number } | undefined {
+  const square = parseSquareLabel(label)
+  if (!square) return undefined
+  return {
+    cx: GUTTER + square.column * SQUARE + 12 + slot * 20,
+    cy: GUTTER + square.row * SQUARE + 36,
+  }
+}
 
 const width = computed(() => GUTTER + props.grid.columns * SQUARE + 1)
 const height = computed(() => GUTTER + props.grid.rows * SQUARE + 1)
@@ -238,13 +392,101 @@ const squares = computed(() => {
         markerSymbol: marker?.symbol,
         shortTitle: title ? shorten(title, TITLE_LENGTH) : undefined,
         hasNotes,
-        ariaLabel: [label, title, biomeName, marker?.label, hasNotes ? 'has notes' : undefined]
+        ariaLabel: [
+          label,
+          title,
+          biomeName,
+          marker?.label,
+          hasNotes ? 'has notes' : undefined,
+          ...(tokensBySquare.value.get(label) ?? []).map((t) => `${t.name} here`),
+          ...(trailsBySquare.value.get(label) ?? []).map((t) => `trail of ${t.name}, ${t.age}`),
+        ]
           .filter(Boolean)
           .join(', '),
       })
     }
   }
   return list
+})
+
+interface TokenMark {
+  key: string
+  /** Missing on the "+n" mark for tokens that don't fit. */
+  id?: string
+  cx: number
+  cy: number
+  color: string
+  textColor: string
+  letters: string
+  selected: boolean
+}
+
+const tokenMarks = computed(() => {
+  const marks: TokenMark[] = []
+  for (const [label, list] of tokensBySquare.value) {
+    const overflow = list.length > TOKEN_SLOTS
+    const fitting = overflow ? list.slice(0, TOKEN_SLOTS - 1) : list
+    fitting.forEach((t, slot) => {
+      const centre = slotCentre(label, slot)
+      if (!centre) return
+      marks.push({
+        key: t.token.id,
+        id: t.token.id,
+        ...centre,
+        color: t.color,
+        textColor: t.textColor,
+        letters: t.letters,
+        selected: t.token.id === props.selectedTokenId,
+      })
+    })
+    const centre = overflow ? slotCentre(label, TOKEN_SLOTS - 1) : undefined
+    if (centre) {
+      marks.push({
+        key: `more-${label}`,
+        ...centre,
+        color: '#f5f5f4',
+        textColor: '#1c1917',
+        letters: `+${list.length - fitting.length}`,
+        selected: false,
+      })
+    }
+  }
+  return marks
+})
+
+const trailMarks = computed(() =>
+  [...trailsBySquare.value].flatMap(([label, steps]) => {
+    const square = parseSquareLabel(label)
+    if (!square) return []
+    // Several trails on one square nest inside each other.
+    return steps.slice(0, 3).map((step, i) => ({
+      key: `${label}-${i}`,
+      x: GUTTER + square.column * SQUARE,
+      y: GUTTER + square.row * SQUARE,
+      inset: 5 + i * 5,
+      color: step.color,
+    }))
+  }),
+)
+
+const plannedMarks = computed(() =>
+  props.tokens.flatMap((t) => {
+    const to = t.token.plannedMove
+    if (!to || t.token.hidden) return []
+    const slot = Math.min(tokensBySquare.value.get(to)?.length ?? 0, TOKEN_SLOTS - 1)
+    const centre = slotCentre(to, slot)
+    if (!centre) return []
+    return [{ key: `plan-${t.token.id}`, ...centre, ...t }]
+  }),
+)
+
+/** The square a dragged token is over. */
+const dropTarget = ref<string>()
+const dropSquare = computed(() => {
+  const square = dropTarget.value ? parseSquareLabel(dropTarget.value) : undefined
+  return square
+    ? { x: GUTTER + square.column * SQUARE, y: GUTTER + square.row * SQUARE }
+    : undefined
 })
 
 /** The square that takes Tab focus: the last one picked, else A1. */
@@ -294,6 +536,8 @@ const dragging = ref<{
   /** Where the pointer last was, so a fast paint stroke can fill the squares in between. */
   x: number
   y: number
+  /** A token being dragged. */
+  tokenId?: string
 }>()
 
 function labelAt(event: PointerEvent, x = event.clientX, y = event.clientY): string | undefined {
@@ -311,6 +555,10 @@ function onPointerDown(event: PointerEvent): void {
   const label = labelAt(event)
   if (!label) return
   ;(event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId)
+  const tokenId = props.painting
+    ? undefined
+    : ((event.target as Element).closest('[data-token-id]')?.getAttribute('data-token-id') ??
+      undefined)
   active.value = label
   dragging.value = {
     anchor: label,
@@ -319,7 +567,9 @@ function onPointerDown(event: PointerEvent): void {
     base: event.shiftKey && !props.singleSelect ? selection.value : [],
     x: event.clientX,
     y: event.clientY,
+    tokenId,
   }
+  if (tokenId) return
   if (props.painting) emit('paint', label, ++stroke)
 }
 
@@ -346,7 +596,13 @@ function onPointerMove(event: PointerEvent): void {
     drag.y = event.clientY
     return
   }
-  if (props.singleSelect) return
+  if (drag.tokenId) {
+    const over = labelAt(event)
+    drag.moved ||= over !== drag.anchor
+    dropTarget.value = over !== drag.anchor ? over : undefined
+    return
+  }
+  if (props.singleSelect || props.tokenClicks) return
   const label = labelAt(event)
   if (!label || label === drag.last) return
   drag.last = label
@@ -354,10 +610,26 @@ function onPointerMove(event: PointerEvent): void {
   selection.value = union(drag.base, squaresBetween(drag.anchor, label))
 }
 
+function onPointerCancel(): void {
+  dragging.value = undefined
+  dropTarget.value = undefined
+}
+
 function onPointerUp(event: PointerEvent): void {
   const drag = dragging.value
   dragging.value = undefined
+  dropTarget.value = undefined
+  if (drag?.tokenId) {
+    const over = labelAt(event)
+    if (!drag.moved) emit('selectToken', drag.tokenId)
+    else if (over && over !== drag.anchor) emit('dropToken', drag.tokenId, over)
+    return
+  }
   if (!drag || props.painting || drag.moved) return
+  if (props.tokenClicks) {
+    emit('squareAction', drag.anchor)
+    return
+  }
   if (event.shiftKey && !props.singleSelect) toggle(drag.anchor)
   else selection.value = [drag.anchor]
 }
@@ -377,6 +649,7 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
     if (props.painting) emit('paint', square.label, ++stroke)
+    else if (props.tokenClicks) emit('squareAction', square.label)
     else if (event.shiftKey && !props.singleSelect) toggle(square.label)
     else selection.value = [square.label]
     keyboardAnchor = square.label
@@ -394,7 +667,7 @@ function onKeydown(event: KeyboardEvent, square: MapSquare): void {
   const row = Math.min(Math.max(square.row + step[1], 0), props.grid.rows - 1)
   const next = squareLabel(column, row)
   focusSquare(next)
-  if (event.shiftKey && !props.painting && !props.singleSelect) {
+  if (event.shiftKey && !props.painting && !props.singleSelect && !props.tokenClicks) {
     keyboardAnchor ??= square.label
     selection.value = squaresBetween(keyboardAnchor, next)
   } else {

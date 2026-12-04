@@ -6,7 +6,8 @@ import { z } from 'zod'
 export const LIBRARY_FILE_VERSION = 1
 
 const id = z.string().min(1)
-const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a hex color such as #4a7c3f')
+export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a hex color such as #4a7c3f')
+const color = colorSchema
 
 export const linkSchema = z.object({
   label: z.string().min(1),
