@@ -16,7 +16,7 @@
           :x="GUTTER + c * SQUARE + SQUARE / 2"
           :y="GUTTER - 8"
           text-anchor="middle"
-          class="fill-current text-xs"
+          class="fill-current text-sm"
         >
           {{ letter }}
         </text>
@@ -24,9 +24,9 @@
           v-for="r in grid.rows"
           :key="`row-${r}`"
           :x="GUTTER - 8"
-          :y="GUTTER + (r - 1) * SQUARE + SQUARE / 2 + 4"
+          :y="GUTTER + (r - 1) * SQUARE + SQUARE / 2 + 5"
           text-anchor="end"
-          class="fill-current text-xs"
+          class="fill-current text-sm"
         >
           {{ r }}
         </text>
@@ -43,10 +43,10 @@
             stroke-opacity="0.35"
           />
           <text
-            :x="GUTTER + square.column * SQUARE + 3"
-            :y="GUTTER + square.row * SQUARE + 11"
+            :x="GUTTER + square.column * SQUARE + 5"
+            :y="GUTTER + square.row * SQUARE + 16"
             :fill="square.textColor"
-            class="text-[9px]"
+            class="text-xs"
           >
             {{ square.label }}
           </text>
@@ -79,10 +79,10 @@ import { readableTextColor } from '../utils/color'
 
 const props = defineProps<{ grid: Grid; biomeById: Map<string, Biome> }>()
 
-/** Square size in px: the smallest size where label, marker and a token stay readable. */
-const SQUARE = 34
+/** Square size in px: room for the label, marker, a short title and tokens. Wide grids scroll. */
+const SQUARE = 64
 /** Space for the column letters and row numbers. */
-const GUTTER = 28
+const GUTTER = 32
 const UNKNOWN_COLOR = '#d6d3d1'
 
 const width = computed(() => GUTTER + props.grid.columns * SQUARE + 1)

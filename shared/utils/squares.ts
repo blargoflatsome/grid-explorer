@@ -1,7 +1,4 @@
-/**
- * Grid size limits. 26 columns (A to Z) still fit a 1280 px laptop screen beside
- * the square panel at a readable square size; rows scroll.
- */
+/** Grid size limits: columns A to Z. Grids wider or taller than the screen scroll. */
 export const MAX_COLUMNS = 26
 export const MAX_ROWS = 40
 

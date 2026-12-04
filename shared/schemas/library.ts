@@ -33,6 +33,11 @@ export const biomeSchema = z.object({
       outcomes: z.array(z.object({ range: rollRangeSchema, text: z.string().min(1) })).default([]),
     })
     .optional(),
+  /**
+   * Offered as the biome for every square of a new grid. Off for spot features
+   * such as a road or a camp. Optional, so older library files still load.
+   */
+  canFillGrid: z.boolean().default(true),
   /** Added to every tracking tier on squares of this biome. */
   trackingNote: z.string().optional(),
   links: z.array(linkSchema).default([]),

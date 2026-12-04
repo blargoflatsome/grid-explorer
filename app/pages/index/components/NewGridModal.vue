@@ -51,14 +51,17 @@ const blank = (): NewGrid => ({
   label: '',
   columns: 10,
   rows: 10,
-  defaultBiomeId: library.biomes[0]?.id ?? '',
+  defaultBiomeId: gridBiomes.value[0]?.id ?? '',
 })
+
+/** Biomes that make sense for a whole grid; spot features like Road and Camp are left out. */
+const gridBiomes = computed(() => library.biomes.filter((b) => b.canFillGrid))
 
 const state = reactive<NewGrid>(blank())
 const saving = ref(false)
 const saveError = ref('')
 
-const biomeItems = computed(() => library.biomes.map((b) => ({ label: b.name, value: b.id })))
+const biomeItems = computed(() => gridBiomes.value.map((b) => ({ label: b.name, value: b.id })))
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
