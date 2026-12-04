@@ -24,6 +24,7 @@ import {
   type GridEdge,
 } from '#shared/utils/resize'
 import { cleanSquare } from '#shared/utils/square-content'
+import { resetToStart as startState, resizeStart, saveStart } from '#shared/utils/start'
 
 /** How long after the last change the grid is saved. */
 const SAVE_DELAY_MS = 800
@@ -162,6 +163,7 @@ export const useGridStore = defineStore('grid', () => {
       timedEvents: resizeTimedEvents(g.timedEvents, g, edge, count),
       log: resizeLog(g.log, g, edge, count),
       lines: resizeLines(g.lines, edge, count),
+      start: resizeStart(g.start, g, edge, count),
     })
     scheduleSave()
     return true
@@ -284,6 +286,26 @@ export const useGridStore = defineStore('grid', () => {
     record(g)
     g.clock = clock
     scheduleSave()
+  }
+
+  // The starting setup: token positions, trails and the clock step, saved to come back to.
+
+  function saveStartingSetup(): void {
+    const g = grid.value
+    if (!g) return
+    record(g)
+    g.start = saveStart(g)
+    scheduleSave()
+  }
+
+  /** Puts tokens and the clock back as saved. Squares, lines and notes stay as they are. */
+  function resetToStart(): boolean {
+    const g = grid.value
+    if (!g?.start) return false
+    record(g)
+    Object.assign(g, startState(g, g.start))
+    scheduleSave()
+    return true
   }
 
   function setTracking(settings: TrackingSettings): void {
@@ -411,6 +433,8 @@ export const useGridStore = defineStore('grid', () => {
     stepClock,
     setClockSettings,
     setTracking,
+    saveStartingSetup,
+    resetToStart,
     addLine,
     updateLine,
     removeLine,

@@ -183,6 +183,16 @@ export const tokenSchema = z.object({
   plannedMove: squareKeySchema.optional(),
 })
 
+/**
+ * The starting setup: where every token was, with its trail and history, and the clock step,
+ * when "Save as starting setup" was used. "Reset to start" puts them back.
+ */
+export const startSetupSchema = z.object({
+  tokens: z.array(tokenSchema).default([]),
+  clockStep: z.int().min(0).default(0),
+  savedAt: z.iso.datetime(),
+})
+
 /** The fields of a one-off token, such as a named NPC. */
 export const customTokenSchema = z.object({
   name: z.string().trim().min(1, 'Give the token a name').max(60),
@@ -214,6 +224,7 @@ export const gridSchema = newGridSchema.extend({
   log: z.array(logEntrySchema).default([]),
   tracking: trackingSettingsSchema.prefault({}),
   lines: z.array(lineSchema).default([]),
+  start: startSetupSchema.optional(),
 })
 
 /** What the grid list shows. */
@@ -237,6 +248,7 @@ export type Marker = z.infer<typeof markerSchema>
 export type RollRecord = z.infer<typeof rollRecordSchema>
 export type Clock = z.infer<typeof clockSchema>
 export type Token = z.infer<typeof tokenSchema>
+export type StartSetup = z.infer<typeof startSetupSchema>
 export type TimedEvent = z.infer<typeof timedEventSchema>
 export type TimedEventTarget = z.infer<typeof timedEventTargetSchema>
 export type LogEntry = z.infer<typeof logEntrySchema>

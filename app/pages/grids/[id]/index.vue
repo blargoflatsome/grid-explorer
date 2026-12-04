@@ -87,6 +87,7 @@
           </UTooltip>
         </div>
         <TrackingSettings :settings="grid.tracking" :editable="mode === 'edit'" />
+        <StartingSetup :start="grid.start" :editable="mode === 'edit'" @reset="onReset" />
         <LineLayers v-model="hiddenStyles" />
         <template v-if="mode === 'edit'">
           <ResizeControls :grid="grid" @resized="moveSelection" />
@@ -220,6 +221,7 @@ import LinePanel from './components/LinePanel.vue'
 import BulkPanel from './components/BulkPanel.vue'
 import ClockAlerts, { type StepReminders } from './components/ClockAlerts.vue'
 import SessionClock from './components/SessionClock.vue'
+import StartingSetup from './components/StartingSetup.vue'
 import ResizeControls from './components/ResizeControls.vue'
 import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
@@ -347,6 +349,11 @@ function onStepped(delta: 1 | -1, left: number): void {
           items: squareReminders(gridStore.square(party.square), 'clockStep', reminderNames),
         }
       : undefined
+}
+
+/** After Reset to start, old step reminders no longer apply. */
+function onReset(): void {
+  stepReminders.value = undefined
 }
 
 // Paint mode: pick a biome, then click or drag across squares to paint them.
