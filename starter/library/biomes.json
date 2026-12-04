@@ -42,7 +42,8 @@
       "name": "Road",
       "color": "#a88a62",
       "description": "A travelled road.",
-      "links": []
+      "links": [],
+      "canFillGrid": false
     },
     {
       "id": "ruins",
@@ -52,11 +53,19 @@
       "links": []
     },
     {
+      "id": "cave",
+      "name": "Cave",
+      "color": "#4f4a45",
+      "description": "Dark tunnels and caverns underground.",
+      "links": []
+    },
+    {
       "id": "camp",
       "name": "Camp",
       "color": "#b5763a",
       "description": "A place where people stop for the night.",
-      "links": []
+      "links": [],
+      "canFillGrid": false
     }
   ]
 }

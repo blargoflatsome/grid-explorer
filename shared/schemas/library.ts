@@ -6,7 +6,8 @@ import { z } from 'zod'
 export const LIBRARY_FILE_VERSION = 1
 
 const id = z.string().min(1)
-const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a hex color such as #4a7c3f')
+export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a hex color such as #4a7c3f')
+const color = colorSchema
 
 export const linkSchema = z.object({
   label: z.string().min(1),
@@ -33,6 +34,11 @@ export const biomeSchema = z.object({
       outcomes: z.array(z.object({ range: rollRangeSchema, text: z.string().min(1) })).default([]),
     })
     .optional(),
+  /**
+   * Offered as the biome for every square of a new grid. Off for spot features
+   * such as a road or a camp. Optional, so older library files still load.
+   */
+  canFillGrid: z.boolean().default(true),
   /** Added to every tracking tier on squares of this biome. */
   trackingNote: z.string().optional(),
   links: z.array(linkSchema).default([]),
@@ -110,6 +116,20 @@ export const libraryFileSchemas = {
   monsters: libraryFile(monsterTypeSchema),
   'line-styles': libraryFile(lineStyleSchema),
 } as const
+
+/**
+ * An exported library file: one or more items of one kind, saying which kind they are so
+ * the file can be imported again on any laptop.
+ */
+export const libraryExportSchema = z.discriminatedUnion('kind', [
+  libraryFileSchemas.biomes.extend({ kind: z.literal('biomes') }),
+  libraryFileSchemas.encounters.extend({ kind: z.literal('encounters') }),
+  libraryFileSchemas['encounter-tables'].extend({ kind: z.literal('encounter-tables') }),
+  libraryFileSchemas.monsters.extend({ kind: z.literal('monsters') }),
+  libraryFileSchemas['line-styles'].extend({ kind: z.literal('line-styles') }),
+])
+
+export type LibraryExport = z.infer<typeof libraryExportSchema>
 
 export type LibraryKind = keyof typeof libraryFileSchemas
 export const libraryKinds = Object.keys(libraryFileSchemas) as LibraryKind[]

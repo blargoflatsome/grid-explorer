@@ -1,7 +1,29 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
 
-@theme {
+@theme static {
   /* Serif text throughout, as in the parchment look of the spec. */
   --font-sans: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+
+  /* A soft, muted gold for the primary color, gentler than Tailwind's amber. */
+  --color-gold-50: #faf7ef;
+  --color-gold-100: #f2ebd8;
+  --color-gold-200: #e4d5af;
+  --color-gold-300: #d3bc86;
+  --color-gold-400: #c2a465;
+  --color-gold-500: #ad8d4f;
+  --color-gold-600: #937440;
+  --color-gold-700: #765c35;
+  --color-gold-800: #5f4a2e;
+  --color-gold-900: #4e3e28;
+  --color-gold-950: #2c2216;
+}
+
+/* In light mode use a darker shade so white text on buttons and gold text on white pass AA. */
+:root {
+  --ui-primary: var(--ui-color-primary-700);
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
 }
