@@ -1,34 +1,24 @@
-# Grid Explorer — Claude Code rules
+# Grid Explorer
 
-A local GM tool for building and running travel and hunting grids for tabletop games. It's public on GitHub so anyone can clone and run it. Nuxt 4 (client-only) + Nuxt UI 4 + Tailwind 4 + Pinia + Zod, on Node 24.
+Local GM tool for tabletop travel and hunting grids. Public repo.
 
-**Start every session by reading this file, [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) (folder structure and code standards). Then read only the files the task touches.**
+Read README.md first.
 
-The full feature spec is the "Spec: Grid Explorer" doc: https://claude.ai/artifact/GT4Z1CSGiVTpxEhdfV1C8b
+## Stack
 
-## Key rules
+Nuxt 4 (client-only), Nuxt UI 4, Tailwind 4, Pinia, Zod, Vitest. Node 24, npm.
 
-- **Don't guess.** If a feature, rule or behavior isn't clear from the spec, ask.
-- **The repo is public.** Never commit campaign content (Catacombs of Despair names, NPCs, maps, the Howler grid) or anything from the user's data folder. The starter library stays generic.
-- **Never repeat code.** Look in the shared folders first. Page-only code goes in the page's folder and moves up to `app/components`, `app/composables`, `app/utils` or `shared/` once a second page needs it.
-- **Components:** `<template>` first, then `<script setup lang="ts">`. Use Nuxt UI components and the theme tokens in `app/app.config.ts` and `app/assets/css/main.css`, not one-off styles.
-- **Files:** every read and write goes through `server/utils/storage.ts`. Every file format has a Zod schema and a version number in `shared/schemas`. If you change a format, bump the version and add an upgrade step.
-- **Accessibility:** WCAG 2.2 AA. Use real headings in order, full keyboard use (arrow keys around the grid), visible focus and readable contrast in light and dark. Color is never the only signal. Layout is for laptops at 1280 px wide and up.
-- **Modern web:** for HTML, CSS and browser JS, use the `modern-web-guidance` skill before writing ad-hoc solutions (Baseline Widely available; newer features only with a fallback).
-- US spelling in code and app text. Prettier formats the code; don't hand-format.
+## Project rules (override or add to the shared ones)
 
-## Checking work
-
-After a change, run `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test`, then look at the changed screens in the dev server at 1280 px. No screenshots unless the user asks.
-
-## Git
-
-- Default branch: `main`. One branch per change, then a pull request into `main`. CI must pass.
-- Commit messages are plain short sentences.
-- Ask before pushing, opening pull requests or merging.
-
-## Commands
-
-- `npm run dev`: dev server on http://127.0.0.1:3210
-- `npm start`: build, then run and open the browser
-- `npm run lint` / `npm run format` / `npm run typecheck` / `npm test` / `npm run build`
+- Never commit campaign content (Catacombs of Despair names, NPCs, maps, the Howler grid) or anything from the data folder. The starter library (`starter/library/`) stays generic.
+- Page-only code lives in its page folder (`app/pages/<page>/components|composables|utils`, imported by path). Move it to `app/components|composables|utils` when a second page needs it. Code shared by app and server goes in `shared/`; game rules in `shared/utils`.
+- Use Nuxt UI components and the theme tokens in `app/app.config.ts` and `app/assets/css/main.css`.
+- All file reads and writes go through `server/utils/storage.ts`; `server/api` only reads and writes files.
+- Every file format has a Zod schema and version in `shared/schemas`. Changing a format: bump the version and add an upgrade step.
+- Every `shared/utils` function has a Vitest test.
+- Laptop layout, 1280 px and up (not mobile first).
+- Arrow keys move around the grid.
+- US spelling in code and app text.
+- Use the `modern-web-guidance` skill before ad-hoc HTML, CSS or browser JS.
+- After a change run `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test`, then check changed screens in the dev server at 1280 px. No screenshots unless asked. CI runs the same checks.
+- Commits: plain short sentences. Ask before pushing or opening pull requests.
