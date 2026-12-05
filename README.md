@@ -71,8 +71,6 @@ On first run, the app copies a small generic starter library into your data fold
 | `npm test`             | Vitest unit tests                   |
 | `npm run build`        | Production build                    |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the folder structure and code standards.
-
 ## License
 
 [MIT](LICENSE). You can use, change and share Grid Explorer freely, as long as the license notice stays with it.
