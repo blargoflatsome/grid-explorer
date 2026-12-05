@@ -58,6 +58,16 @@ describe('upgradeGridFile', () => {
     expect(grid.rolls).toEqual([])
   })
 
+  it('drops the hidden flag from tokens in a version 2 file', () => {
+    const v2 = {
+      ...v1,
+      version: 2,
+      tokens: [{ id: 'party', kind: 'party', square: 'A1', hidden: true }],
+    }
+    const grid = gridSchema.parse(upgradeGridFile(v2))
+    expect(grid.tokens[0]).not.toHaveProperty('hidden')
+  })
+
   it('leaves files of an unknown version for the check to refuse', () => {
     expect(gridSchema.safeParse(upgradeGridFile({ ...v1, version: 99 })).success).toBe(false)
     expect(upgradeGridFile(null)).toBeNull()

@@ -1,6 +1,5 @@
 <template>
-  <section :aria-labelledby="headingId" class="space-y-3">
-    <h3 :id="headingId" class="text-lg font-semibold">Timed events</h3>
+  <PanelSection title="Timed events" :heading-id="headingId" :badge="events.length">
     <p v-if="!events.length" class="text-muted text-sm">
       {{
         editable
@@ -47,10 +46,10 @@
         <UInput v-model="state.note" class="w-full" />
       </UFormField>
       <UButton type="submit" size="sm" color="neutral" variant="outline" icon="i-lucide-plus">
-        Add timed event
+        Add
       </UButton>
     </UForm>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
@@ -59,6 +58,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { timedEventSchema, type TimedEventTarget } from '#shared/schemas/grid'
 import { boxName } from '#shared/utils/clock'
 import { useTimedEvents } from '../composables/useTimedEvents'
+import PanelSection from './PanelSection.vue'
 
 /** The things this list is about, the first one picked by default (a square, then its biome). */
 const props = defineProps<{ targets: TimedEventTarget[]; editable: boolean; headingId: string }>()

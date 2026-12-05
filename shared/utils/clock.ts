@@ -53,7 +53,6 @@ export function logStep(
       tokenId: t.id,
       name: nameOf(t),
       square: t.square,
-      hidden: t.hidden,
     })),
     rolls: rolls.filter((r) => r.step === step),
   }

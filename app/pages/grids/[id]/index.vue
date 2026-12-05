@@ -1,68 +1,33 @@
 <template>
-  <UContainer class="py-6">
-    <ULink to="/" class="text-muted hover:text-default mb-4 inline-flex items-center gap-1">
-      <UIcon name="i-lucide-arrow-left" aria-hidden="true" />
-      All grids
-    </ULink>
-
-    <UAlert
-      v-if="loadError"
-      color="error"
-      variant="subtle"
-      title="This grid could not be opened"
-      :description="loadError"
-    />
-
-    <template v-else-if="grid">
-      <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 class="text-3xl font-semibold">{{ grid.name }}</h1>
-          <p class="text-muted mt-1">
-            {{ grid.columns }} × {{ grid.rows }} squares<span v-if="grid.label">
-              · {{ grid.label }}</span
-            >
-          </p>
-        </div>
-        <p class="text-muted flex items-center gap-1 text-sm" role="status">
+  <div class="flex h-dvh flex-col">
+    <AppHeader>
+      <template v-if="grid" #title>
+        <h1 class="text-highlighted truncate text-lg font-semibold">{{ grid.name }}</h1>
+        <p class="text-muted truncate text-xs">
+          {{ grid.columns }} × {{ grid.rows }} squares<span v-if="grid.label">
+            · {{ grid.label }}</span
+          >
+        </p>
+      </template>
+      <template v-if="grid" #actions>
+        <p class="text-muted me-2 flex items-center gap-1 text-sm" role="status">
           <UIcon :name="saveStatus.icon" aria-hidden="true" />
           {{ saveStatus.text }}
         </p>
-      </header>
-
-      <UAlert
-        v-if="gridStore.saveState === 'error'"
-        color="error"
-        variant="subtle"
-        title="Your last change was not saved"
-        :description="gridStore.saveError"
-        :actions="[{ label: 'Try again', onClick: () => gridStore.save() }]"
-        class="mb-6"
-      />
-
-      <div class="mb-4 flex flex-wrap items-center gap-3" role="toolbar" aria-label="Map tools">
-        <div role="group" aria-label="Mode" class="flex">
+        <UFieldGroup role="group" aria-label="Mode">
           <UButton
-            icon="i-lucide-pencil-ruler"
-            :color="mode === 'edit' ? 'primary' : 'neutral'"
-            :variant="mode === 'edit' ? 'solid' : 'outline'"
-            :aria-pressed="mode === 'edit'"
-            class="rounded-r-none"
-            @click="mode = 'edit'"
+            v-for="option in MODES"
+            :key="option.value"
+            :icon="option.icon"
+            :color="mode === option.value ? 'primary' : 'neutral'"
+            :variant="mode === option.value ? 'solid' : 'outline'"
+            :aria-pressed="mode === option.value"
+            @click="mode = option.value"
           >
-            Edit
+            {{ option.label }}
           </UButton>
-          <UButton
-            icon="i-lucide-play"
-            :color="mode === 'run' ? 'primary' : 'neutral'"
-            :variant="mode === 'run' ? 'solid' : 'outline'"
-            :aria-pressed="mode === 'run'"
-            class="rounded-l-none"
-            @click="mode = 'run'"
-          >
-            Run
-          </UButton>
-        </div>
-        <div class="flex gap-1">
+        </UFieldGroup>
+        <UFieldGroup role="group" aria-label="History">
           <UTooltip text="Undo" :kbds="['meta', 'z']">
             <UButton
               icon="i-lucide-undo-2"
@@ -85,55 +50,71 @@
               @click="redo"
             />
           </UTooltip>
-        </div>
-        <TrackingSettings :settings="grid.tracking" :editable="mode === 'edit'" />
-        <StartingSetup :start="grid.start" :editable="mode === 'edit'" @reset="onReset" />
-        <LineLayers v-model="hiddenStyles" />
-        <template v-if="mode === 'edit'">
-          <ResizeControls :grid="grid" @resized="moveSelection" />
-          <GridTables />
-          <UButton
-            icon="i-lucide-pen-line"
-            :color="drawing ? 'primary' : 'neutral'"
-            :variant="drawing ? 'solid' : 'outline'"
-            :aria-pressed="Boolean(drawing)"
-            @click="toggleDrawing"
-          >
-            Draw lines
-          </UButton>
-          <UButton
-            icon="i-lucide-paintbrush"
-            :color="painting ? 'primary' : 'neutral'"
-            :variant="painting ? 'solid' : 'outline'"
-            :aria-pressed="painting"
-            @click="togglePainting"
-          >
-            Paint biomes
-          </UButton>
-          <UFormField
-            v-if="painting"
-            label="Paint with"
-            orientation="horizontal"
-            class="items-center"
-          >
-            <USelect v-model="paintBiomeId" :items="biomeItems" class="w-48" />
-          </UFormField>
-        </template>
-      </div>
+        </UFieldGroup>
+        <GridMenu
+          v-model:hidden-styles="hiddenStyles"
+          :grid="grid"
+          :mode="mode"
+          @resized="moveSelection"
+          @reset="onReset"
+        />
+      </template>
+    </AppHeader>
 
-      <SessionClock :clock="grid.clock" :editable="mode === 'edit'" @stepped="onStepped" />
-      <ClockAlerts :reminders="stepReminders" />
-
-      <TokenBar
-        :selected-id="selectedTokenId"
-        :target-square="selection[0] ?? 'A1'"
-        @select="selectToken"
+    <UContainer v-if="loadError" class="py-6">
+      <UAlert
+        color="error"
+        variant="subtle"
+        title="This grid could not be opened"
+        :description="loadError"
       />
+    </UContainer>
 
-      <p class="sr-only" role="status">{{ historyMessage }}</p>
-      <p class="sr-only" role="status">{{ moveMessage }}</p>
+    <div v-else-if="grid" class="flex min-h-0 flex-1">
+      <main class="min-w-0 flex-1 space-y-3 overflow-auto p-4">
+        <UAlert
+          v-if="gridStore.saveState === 'error'"
+          color="error"
+          variant="subtle"
+          title="Your last change was not saved"
+          :description="gridStore.saveError"
+          :actions="[{ label: 'Try again', onClick: () => gridStore.save() }]"
+        />
 
-      <div class="flex items-start gap-6">
+        <SessionClock :clock="grid.clock" :editable="mode === 'edit'" @stepped="onStepped" />
+        <ClockAlerts :reminders="stepReminders" />
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <TokenBar
+            :selected-id="selectedTokenId"
+            :target-square="selection[0] ?? 'A1'"
+            @select="selectToken"
+          />
+          <div v-if="mode === 'edit'" role="toolbar" aria-label="Map tools" class="flex gap-2">
+            <UButton
+              icon="i-lucide-pen-line"
+              :color="drawing ? 'primary' : 'neutral'"
+              :variant="drawing ? 'solid' : 'outline'"
+              :aria-pressed="Boolean(drawing)"
+              @click="toggleDrawing"
+            >
+              Draw lines
+            </UButton>
+            <UButton
+              icon="i-lucide-paintbrush"
+              :color="painting ? 'primary' : 'neutral'"
+              :variant="painting ? 'solid' : 'outline'"
+              :aria-pressed="painting"
+              @click="togglePainting"
+            >
+              Paint biomes
+            </UButton>
+          </div>
+        </div>
+
+        <p class="sr-only" role="status">{{ historyMessage }}</p>
+        <p class="sr-only" role="status">{{ moveMessage }}</p>
+
         <GridMap
           ref="map"
           v-model:selection="selection"
@@ -149,7 +130,6 @@
           :hidden-styles="hiddenStyles"
           :drawing="drawing"
           :draw-style-id="drawStyleId"
-          class="min-w-0 flex-1"
           @square-action="onSquareAction"
           @drop-token="moveTo"
           @select-token="selectToken"
@@ -158,56 +138,57 @@
           @move-point="movePoint"
           @delete-line="gridStore.removeLine"
         />
+      </main>
 
-        <aside
-          aria-label="Square details"
-          class="border-default sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto rounded-lg border p-4"
-        >
-          <LinePanel
-            v-if="drawing"
-            v-model:tool="drawing"
-            v-model:style-id="drawStyleId"
-            v-model:selected-id="selectedLineId"
-            @close="drawing = undefined"
-          />
-          <p v-else-if="painting" class="text-muted">
-            Painting with {{ library.biomeById.get(paintBiomeId)?.name }}. Turn off Paint biomes to
-            open squares again.
-          </p>
-          <TokenPanel
-            v-else-if="selectedTokenId"
-            :key="selectedTokenId"
-            v-model:action="tokenAction"
-            :token-id="selectedTokenId"
-            :mode="mode"
-            @close="selectToken(undefined)"
-          />
-          <template v-else-if="mode === 'run'">
-            <SquareRunPanel
-              v-if="selection.length === 1"
-              :key="selection[0]"
-              :label="selection[0]!"
-              @close="closePanel"
-            />
-            <p v-else class="text-muted">
-              Pick a square to see what's there, roll its encounters and write notes.
-            </p>
-            <RollHistory :rolls="grid.rolls" class="border-default mt-6 border-t pt-4" />
-          </template>
-          <SquarePanel
-            v-else-if="selection.length === 1"
+      <aside
+        :aria-label="panelLabel"
+        class="border-default bg-muted w-96 shrink-0 space-y-4 overflow-y-auto border-l p-4"
+      >
+        <LinePanel
+          v-if="drawing"
+          v-model:tool="drawing"
+          v-model:style-id="drawStyleId"
+          v-model:selected-id="selectedLineId"
+          @close="drawing = undefined"
+        />
+        <PaintPanel
+          v-else-if="painting"
+          v-model:biome-id="paintBiomeId"
+          @close="painting = false"
+        />
+        <TokenPanel
+          v-else-if="selectedTokenId"
+          :key="selectedTokenId"
+          v-model:action="tokenAction"
+          :token-id="selectedTokenId"
+          :mode="mode"
+          @close="selectToken(undefined)"
+        />
+        <template v-else-if="mode === 'run'">
+          <SquareRunPanel
+            v-if="selection.length === 1"
             :key="selection[0]"
             :label="selection[0]!"
             @close="closePanel"
           />
-          <BulkPanel v-else-if="selection.length > 1" :labels="selection" @close="closePanel" />
           <p v-else class="text-muted">
-            Pick a square to see and edit what's there, or several to change them together.
+            Pick a square to see what's there, roll its encounters and write notes.
           </p>
-        </aside>
-      </div>
-    </template>
-  </UContainer>
+          <RollHistory :rolls="grid.rolls" />
+        </template>
+        <SquarePanel
+          v-else-if="selection.length === 1"
+          :key="selection[0]"
+          :label="selection[0]!"
+          @close="closePanel"
+        />
+        <BulkPanel v-else-if="selection.length > 1" :labels="selection" @close="closePanel" />
+        <p v-else class="text-muted">
+          Pick a square to see and edit what's there, or several to change them together.
+        </p>
+      </aside>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -217,22 +198,18 @@ import { partyToken } from '#shared/utils/tokens'
 import type { GridEdge, GridSize } from '#shared/utils/resize'
 import type { Point } from '#shared/schemas/grid'
 import GridMap from './components/GridMap.vue'
-import GridTables from './components/GridTables.vue'
-import LineLayers from './components/LineLayers.vue'
+import GridMenu from './components/GridMenu.vue'
 import LinePanel from './components/LinePanel.vue'
 import BulkPanel from './components/BulkPanel.vue'
 import ClockAlerts, { type StepReminders } from './components/ClockAlerts.vue'
 import SessionClock from './components/SessionClock.vue'
-import StartingSetup from './components/StartingSetup.vue'
-import ResizeControls from './components/ResizeControls.vue'
+import PaintPanel from './components/PaintPanel.vue'
 import RollHistory from './components/RollHistory.vue'
 import SquarePanel from './components/SquarePanel.vue'
 import SquareRunPanel from './components/SquareRunPanel.vue'
 import TokenBar from './components/TokenBar.vue'
-import TrackingSettings from './components/TrackingSettings.vue'
 import TokenPanel, { type TokenAction } from './components/TokenPanel.vue'
 import { useTokens } from './composables/useTokens'
-import { useSquareMenus } from './composables/useSquareMenus'
 import { useEncounterTables } from './composables/useEncounterTables'
 
 const route = useRoute()
@@ -244,7 +221,6 @@ const grid = computed(() => gridStore.grid)
 const loadError = ref('')
 const selection = ref<string[]>([])
 const map = useTemplateRef('map')
-const { biomeItems } = useSquareMenus()
 const { tableById } = useEncounterTables()
 
 try {
@@ -270,6 +246,20 @@ const mode = computed({
     }
     void router.replace({ query: { ...route.query, mode: value === 'run' ? 'run' : undefined } })
   },
+})
+
+const MODES = [
+  { value: 'edit', label: 'Edit', icon: 'i-lucide-pencil-ruler' },
+  { value: 'run', label: 'Run', icon: 'i-lucide-play' },
+] as const
+
+/** Names the side panel after what it shows. */
+const panelLabel = computed(() => {
+  if (drawing.value) return 'Drawing'
+  if (painting.value) return 'Painting'
+  if (selectedTokenId.value) return 'Token details'
+  if (selection.value.length > 1) return 'Selected squares'
+  return 'Square details'
 })
 
 function closePanel(): void {
@@ -323,7 +313,11 @@ function moveTo(id: string, label: string): void {
   gridStore.moveToken(id, label)
   const name = tokenById.value.get(id)?.name ?? 'Token'
   moveMessage.value = `${name} moved to ${label}`
-  if (id !== PARTY_TOKEN_ID) return
+  if (id === PARTY_TOKEN_ID) remindOnEntering(label)
+}
+
+/** Shows a square's "on entering" reminders when the party enters it. */
+function remindOnEntering(label: string): void {
   const reminders = squareReminders(gridStore.square(label), 'entering', reminderNames)
   if (reminders.length) {
     toast.add({
@@ -343,16 +337,32 @@ const reminderNames = {
 // The clock: when a step ends, the party's square gives its "end of a clock step" reminders.
 const stepReminders = ref<StepReminders>()
 
-function onStepped(delta: 1 | -1, left: number): void {
+function onStepped(delta: 1 | -1, left: number, moved: string[]): void {
+  if (moved.length) {
+    const moves = moved.map(
+      (id) => `${tokenById.value.get(id)?.name ?? 'Token'} to ${gridStore.token(id)?.square}`,
+    )
+    moveMessage.value = `Planned moves made: ${moves.join(', ')}`
+    toast.add({
+      title: 'Planned moves made',
+      description: moves.join(' · '),
+      icon: 'i-lucide-footprints',
+    })
+  }
+  // The step's reminders are for the square the party spent it on, before any planned move.
   const party = partyToken(grid.value?.tokens ?? [])
+  const spentOn =
+    grid.value?.log.at(-1)?.positions.find((p) => p.tokenId === PARTY_TOKEN_ID)?.square ??
+    party?.square
   stepReminders.value =
-    delta > 0 && party
+    delta > 0 && spentOn
       ? {
           step: left,
-          square: party.square,
-          items: squareReminders(gridStore.square(party.square), 'clockStep', reminderNames),
+          square: spentOn,
+          items: squareReminders(gridStore.square(spentOn), 'clockStep', reminderNames),
         }
       : undefined
+  if (party && moved.includes(PARTY_TOKEN_ID)) remindOnEntering(party.square)
 }
 
 /** After Reset to start, old step reminders no longer apply. */

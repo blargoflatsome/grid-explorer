@@ -1,20 +1,17 @@
 <template>
-  <section aria-labelledby="square-directions-heading" class="space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <h3 id="square-directions-heading" class="text-lg font-semibold">Exploring</h3>
-      <UButton
-        icon="i-lucide-wand-sparkles"
-        color="neutral"
-        variant="outline"
-        size="sm"
-        @click="suggest"
-      >
-        Suggest from neighbours
-      </UButton>
-    </div>
+  <PanelSection title="Exploring" heading-id="square-directions-heading" :badge="filledCount">
     <p class="text-muted text-sm">
       What the party learns exploring or looking each way from here. Any of these can be blank.
     </p>
+    <UButton
+      icon="i-lucide-wand-sparkles"
+      color="neutral"
+      variant="outline"
+      size="sm"
+      @click="suggest"
+    >
+      Suggest from neighbours
+    </UButton>
     <p class="text-muted text-sm empty:hidden" aria-live="polite">{{ suggestMessage }}</p>
 
     <UTabs :items="tabs" :unmount-on-hide="false" variant="link" class="w-full">
@@ -38,13 +35,14 @@
         </div>
       </template>
     </UTabs>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
 import { directionSchema, type Direction, type DirectionText } from '#shared/schemas/grid'
 import { directionIsBlank, suggestDirectionLine } from '#shared/utils/square-content'
 import { DIRECTION_LABELS, TIERS } from '../utils/labels'
+import PanelSection from './PanelSection.vue'
 
 const props = defineProps<{ label: string }>()
 
@@ -73,6 +71,8 @@ const tabs = computed(() =>
     }
   }),
 )
+
+const filledCount = computed(() => tabs.value.filter((t) => t.badge).length)
 
 function text(direction: Direction): DirectionText {
   return square.value.directions?.[direction] ?? {}

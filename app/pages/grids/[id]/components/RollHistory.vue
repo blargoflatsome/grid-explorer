@@ -1,6 +1,11 @@
 <template>
-  <section aria-labelledby="roll-history-heading" class="space-y-2">
-    <h2 id="roll-history-heading" class="text-lg font-semibold">Recent rolls</h2>
+  <PanelSection
+    title="Recent rolls"
+    heading-id="roll-history-heading"
+    :badge="rolls.length"
+    :level="2"
+    default-open
+  >
     <p v-if="!rolls.length" class="text-muted text-sm">
       Rolls and story options you pick show here.
     </p>
@@ -29,11 +34,12 @@
     >
       {{ showAll ? 'Show fewer' : `Show all ${rolls.length}` }}
     </UButton>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
 import type { RollRecord } from '#shared/schemas/grid'
+import PanelSection from './PanelSection.vue'
 
 const props = defineProps<{ rolls: RollRecord[] }>()
 

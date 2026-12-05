@@ -5,6 +5,7 @@ import {
   libraryFileSchemas,
   type LibraryFile,
   type LibraryKind,
+  upgradeLibraryFile,
 } from '#shared/schemas/library'
 import { biomesInUse } from '#shared/utils/library'
 
@@ -22,7 +23,7 @@ export function parseLibraryKind(kind: string | undefined): LibraryKind {
 export async function readLibrary<K extends LibraryKind>(kind: K): Promise<LibraryFile<K>> {
   await ensureLibrary()
   const schema: z.ZodType = libraryFileSchemas[kind]
-  const parsed = schema.safeParse(await readJson(libraryPath(kind)))
+  const parsed = schema.safeParse(upgradeLibraryFile(await readJson(libraryPath(kind))))
   if (!parsed.success) {
     throw createError({
       statusCode: 422,

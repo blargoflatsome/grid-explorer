@@ -74,7 +74,7 @@ describe('logStep', () => {
     const entry = logStep(1, [token({ id: 'party', kind: 'party', square: 'B2' })], rolls, nameOf)
     expect(entry).toEqual({
       step: 1,
-      positions: [{ tokenId: 'party', name: 'party', square: 'B2', hidden: false }],
+      positions: [{ tokenId: 'party', name: 'party', square: 'B2' }],
       rolls: [rolls[0]],
     })
   })

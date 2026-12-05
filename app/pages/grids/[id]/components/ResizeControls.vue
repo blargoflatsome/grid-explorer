@@ -1,16 +1,11 @@
 <template>
   <div>
-    <UPopover>
-      <UButton icon="i-lucide-scaling" color="neutral" variant="outline">Resize</UButton>
-
-      <template #content>
-        <section aria-labelledby="resize-heading" class="w-80 space-y-3 p-4">
-          <div>
-            <h2 id="resize-heading" class="text-lg font-semibold">Resize grid</h2>
-            <p class="text-muted text-sm" role="status">
-              {{ grid.columns }} columns × {{ grid.rows }} rows
-            </p>
-          </div>
+    <UModal v-model:open="open" title="Resize grid">
+      <template #description>
+        <span role="status">{{ grid.columns }} columns × {{ grid.rows }} rows</span>
+      </template>
+      <template #body>
+        <section class="space-y-3">
           <p class="text-muted text-sm">
             Adding at the top or left moves every square's label along. Content stays with its
             square.
@@ -49,7 +44,7 @@
           </p>
         </section>
       </template>
-    </UPopover>
+    </UModal>
 
     <UModal
       v-model:open="confirmOpen"
@@ -74,6 +69,7 @@ import type { Grid } from '#shared/schemas/grid'
 import { GRID_EDGES, labelsAtEdge, resizedSize, type GridEdge } from '#shared/utils/resize'
 
 const props = defineProps<{ grid: Grid }>()
+const open = defineModel<boolean>('open', { default: false })
 /** After a resize, with the size before it, so the page can move the selection along. */
 const emit = defineEmits<{
   resized: [edge: GridEdge, count: number, before: { columns: number; rows: number }]

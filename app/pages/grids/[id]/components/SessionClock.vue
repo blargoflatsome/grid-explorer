@@ -1,15 +1,19 @@
 <template>
-  <section aria-labelledby="clock-heading" class="mb-4 flex flex-wrap items-center gap-3">
-    <h2 id="clock-heading" class="font-semibold">Clock</h2>
-    <ol class="flex flex-wrap items-center gap-1" aria-hidden="true">
-      <li
-        v-for="box in boxes"
-        :key="box.step"
-        :title="box.name"
-        class="flex h-5 min-w-5 items-center justify-center rounded-sm border-2 text-xs"
-        :class="box.passed ? 'bg-primary border-primary text-inverted' : 'border-accented'"
-      >
-        <span v-if="box.deadline" class="px-1 font-semibold">{{ box.name }}</span>
+  <section aria-labelledby="clock-heading" class="flex flex-wrap items-center gap-3">
+    <h2 id="clock-heading" class="text-muted text-sm font-semibold">Clock</h2>
+    <ol class="flex flex-wrap items-center gap-1" aria-label="Clock steps">
+      <li v-for="box in boxes" :key="box.step">
+        <button
+          type="button"
+          :title="`Go to ${box.name}`"
+          :aria-label="`Go to ${box.name}`"
+          :aria-current="box.step === clock.current ? 'step' : undefined"
+          class="hover:border-primary focus-visible:outline-primary flex h-6 min-w-6 items-center justify-center rounded-sm border-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-1"
+          :class="box.passed ? 'bg-primary border-primary text-inverted' : 'border-accented'"
+          @click="goTo(box.step)"
+        >
+          <span v-if="box.deadline" class="px-1 font-semibold">{{ box.name }}</span>
+        </button>
       </li>
     </ol>
     <p class="text-sm" role="status">{{ nowText }}</p>
@@ -26,7 +30,7 @@
           −1
         </UButton>
       </UTooltip>
-      <UTooltip :text="`On one ${singular}. Logs where everyone is.`">
+      <UTooltip :text="`On one ${singular}. Logs where everyone is, then makes planned moves.`">
         <UButton
           color="neutral"
           variant="outline"
@@ -40,18 +44,19 @@
       </UTooltip>
     </div>
 
-    <UPopover v-if="editable" v-model:open="settingsOpen">
-      <UButton icon="i-lucide-settings-2" color="neutral" variant="outline" size="sm">
-        Clock settings
-      </UButton>
-      <template #content>
-        <UForm
-          :schema="settingsSchema"
-          :state="settings"
-          class="w-80 space-y-3 p-4"
-          @submit="saveSettings"
-        >
-          <h3 class="text-lg font-semibold">Clock settings</h3>
+    <UDropdownMenu :items="menuItems">
+      <UButton
+        icon="i-lucide-ellipsis"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        aria-label="Clock options"
+      />
+    </UDropdownMenu>
+
+    <UModal v-model:open="settingsOpen" title="Clock settings">
+      <template #body>
+        <UForm :schema="settingsSchema" :state="settings" class="space-y-3" @submit="saveSettings">
           <div class="grid grid-cols-2 gap-3">
             <UFormField label="Unit" name="unit" help="Such as hours, watches or days.">
               <UInput v-model="settings.unit" class="w-full" />
@@ -86,31 +91,21 @@
           </div>
         </UForm>
       </template>
-    </UPopover>
-
-    <UButton
-      icon="i-lucide-scroll-text"
-      color="neutral"
-      variant="outline"
-      size="sm"
-      @click="logOpen = true"
-    >
-      Session log
-    </UButton>
+    </UModal>
     <SessionLog v-model:open="logOpen" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
+import type { DropdownMenuItem, FormSubmitEvent } from '@nuxt/ui'
 import { clockSchema, type Clock } from '#shared/schemas/grid'
 import { boxName, singularUnit, stepName } from '#shared/utils/clock'
 import SessionLog from './SessionLog.vue'
 
 const props = defineProps<{ clock: Clock; editable: boolean }>()
 /** After the clock moves, with the step it left. */
-const emit = defineEmits<{ stepped: [delta: 1 | -1, left: number] }>()
+const emit = defineEmits<{ stepped: [delta: 1 | -1, left: number, moved: string[]] }>()
 
 const gridStore = useGridStore()
 
@@ -140,7 +135,28 @@ const nowText = computed(() => {
 
 function step(delta: 1 | -1): void {
   const left = props.clock.current
-  if (gridStore.stepClock(delta)) emit('stepped', delta, left)
+  const moved = gridStore.stepClock(delta)
+  if (moved) emit('stepped', delta, left, moved)
+}
+
+/**
+ * Sets the clock to a step by moving one step at a time, so every step it passes is logged
+ * and planned moves happen, the same as pressing +1 or −1 that many times.
+ */
+function goTo(target: number): void {
+  // Read the store's clock: the prop only updates after the next render.
+  const current = () => gridStore.grid?.clock.current ?? target
+  const start = current()
+  const delta = target > start ? 1 : -1
+  const moved = new Set<string>()
+  let left = start
+  while (current() !== target) {
+    left = current()
+    const stepMoved = gridStore.stepClock(delta)
+    if (!stepMoved) break
+    stepMoved.forEach((id) => moved.add(id))
+  }
+  if (current() !== start) emit('stepped', delta, left, [...moved])
 }
 
 // Settings: unit, number of steps and an optional deadline.
@@ -176,4 +192,25 @@ function saveSettings(event: FormSubmitEvent<Settings>): void {
 }
 
 const logOpen = ref(false)
+
+const menuItems = computed<DropdownMenuItem[]>(() => [
+  ...(props.editable
+    ? [
+        {
+          label: 'Clock settings…',
+          icon: 'i-lucide-settings-2',
+          onSelect: () => {
+            settingsOpen.value = true
+          },
+        },
+      ]
+    : []),
+  {
+    label: 'Session log',
+    icon: 'i-lucide-scroll-text',
+    onSelect: () => {
+      logOpen.value = true
+    },
+  },
+])
 </script>
