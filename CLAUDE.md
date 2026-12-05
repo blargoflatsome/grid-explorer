@@ -9,7 +9,8 @@ The full feature spec is the "Spec: Grid Explorer" doc: https://claude.ai/artifa
 ## Key rules
 
 - **Don't guess.** If a feature, rule or behavior isn't clear from the spec, ask.
-- **The repo is public.** Never commit campaign content (Catacombs of Despair names, NPCs, maps, the Howler grid) or anything from the user's data folder. The starter library stays generic.
+- **The repo is public.** Never commit campaign content (Catacombs of Despair names, NPCs, maps, the Howler grid) or anything from the user's data folder. The starter library stays generic. The D&D skills are off in this repo; don't read the GM vault from here.
+- **Wrong folder?** Campaign prep belongs in `F:\D&D\oblivion-vault`, the players' site in `F:\websites\COD`, My Brain in `F:\websites\myBrain`. Say so and suggest opening that folder.
 - **Never repeat code.** Look in the shared folders first. Page-only code goes in the page's folder and moves up to `app/components`, `app/composables`, `app/utils` or `shared/` once a second page needs it.
 - **Components:** `<template>` first, then `<script setup lang="ts">`. Use Nuxt UI components and the theme tokens in `app/app.config.ts` and `app/assets/css/main.css`, not one-off styles.
 - **Files:** every read and write goes through `server/utils/storage.ts`. Every file format has a Zod schema and a version number in `shared/schemas`. If you change a format, bump the version and add an upgrade step.
