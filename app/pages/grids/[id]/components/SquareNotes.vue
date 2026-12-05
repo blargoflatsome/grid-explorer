@@ -1,13 +1,18 @@
 <template>
-  <section aria-labelledby="square-notes-heading" class="space-y-2">
-    <h3 id="square-notes-heading" class="text-lg font-semibold">Notes</h3>
+  <PanelSection
+    title="Notes"
+    heading-id="square-notes-heading"
+    :badge="notes.trim() ? 'Written' : undefined"
+  >
     <UFormField label="DM notes" help="For running the square. Editable in both modes.">
       <UTextarea v-model="notes" autoresize :rows="3" class="w-full" />
     </UFormField>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
+import PanelSection from './PanelSection.vue'
+
 const props = defineProps<{ label: string }>()
 
 const gridStore = useGridStore()

@@ -1,6 +1,10 @@
 <template>
-  <section v-if="crossing.length" :aria-labelledby="headingId" class="space-y-2">
-    <h3 :id="headingId" class="text-lg font-semibold">Lines here</h3>
+  <PanelSection
+    v-if="crossing.length"
+    title="Lines here"
+    :heading-id="headingId"
+    :badge="crossing.length"
+  >
     <ul class="space-y-1 text-sm">
       <li v-for="line in crossing" :key="line.id">
         <span class="font-semibold">{{ line.name }}</span><span v-if="line.note"
@@ -8,11 +12,12 @@
         >
       </li>
     </ul>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
 import { squaresCrossed } from '#shared/utils/lines'
+import PanelSection from './PanelSection.vue'
 
 /** The lines that cross a square, each style once, with the style's note. */
 const props = defineProps<{ label: string; headingId: string }>()

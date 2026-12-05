@@ -1,15 +1,16 @@
 <template>
-  <section aria-labelledby="square-links-heading" class="space-y-3">
-    <h3 id="square-links-heading" class="text-lg font-semibold">Links</h3>
+  <PanelSection title="Links" heading-id="square-links-heading" :badge="links.length">
     <p class="text-muted text-sm">
       Such as a vault page or a stat block. A link is saved once it has a label and a full web
       address.
     </p>
     <LinkFields v-model="links" />
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
+import PanelSection from './PanelSection.vue'
+
 const props = defineProps<{ label: string }>()
 
 const gridStore = useGridStore()

@@ -12,9 +12,7 @@
           </h3>
           <p v-if="!entry.positions.length" class="text-muted text-sm">No tokens.</p>
           <ul v-else class="text-sm">
-            <li v-for="p in entry.positions" :key="p.tokenId">
-              {{ p.name }}: {{ p.square }}<span v-if="p.hidden" class="text-muted"> (hidden)</span>
-            </li>
+            <li v-for="p in entry.positions" :key="p.tokenId">{{ p.name }}: {{ p.square }}</li>
           </ul>
           <ul v-if="entry.rolls.length" class="space-y-1 text-sm">
             <li v-for="roll in entry.rolls" :key="roll.at + roll.title">

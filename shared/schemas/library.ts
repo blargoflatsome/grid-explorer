@@ -1,9 +1,33 @@
 import { z } from 'zod'
+import { MONSTER_ICON_IDS } from '../utils/monster-icons'
 
 // Library files: the reusable pieces every grid draws from.
 // Each file is { version, items }. Bump the version and add an upgrade step
 // when a schema changes, so older data folders keep loading.
-export const LIBRARY_FILE_VERSION = 1
+export const LIBRARY_FILE_VERSION = 2
+
+/**
+ * Upgrades an older library file to the current version, one step at a time, before its
+ * schema checks it. Files of an unknown version pass through and fail the check.
+ */
+export function upgradeLibraryFile(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  let file = raw as Record<string, unknown>
+  // 1 → 2: monster types lose their copy limit (maxCount) and may have an icon.
+  if (file.version === 1) {
+    const items = Array.isArray(file.items) ? file.items : []
+    file = {
+      ...file,
+      version: 2,
+      items: items.map((item: unknown) => {
+        if (!item || typeof item !== 'object') return item
+        const { maxCount: _dropped, ...rest } = item as Record<string, unknown>
+        return rest
+      }),
+    }
+  }
+  return file
+}
 
 const id = z.string().min(1)
 export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a hex color such as #4a7c3f')
@@ -80,9 +104,10 @@ export const monsterTypeSchema = z.object({
   /** Marker letters shown on the token, such as W. Copies are numbered W1, W2… */
   letters: z.string().min(1).max(3),
   color,
-  maxCount: z.int().min(1).default(1),
+  /** Shown on its tokens in place of the letters. */
+  icon: z.enum(MONSTER_ICON_IDS).optional(),
   leavesTrail: z.boolean().default(true),
-  /** How many squares away counts as "next to the monster". Diagonals count. */
+  /** Tracking range: how many squares away counts as "next to the monster". Diagonals count. */
   nearDistance: z.int().min(1).default(1),
   /** Clue text by situation. {age}, {direction} and {count} are filled in by the app. */
   clues: z.object({
