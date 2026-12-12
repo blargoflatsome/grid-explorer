@@ -1,14 +1,10 @@
 # Grid Explorer
 
-Local GM tool for tabletop travel and hunting grids. Public repo.
+The rules for this project live in the AI wiki (`F:\Brain\llm Wiki\Mentok`): read `projects/my-brain.md` and follow its links. This file keeps only what must travel with the code.
 
-Read README.md first.
 
-## Stack
 
-Nuxt 4 (client-only), Nuxt UI 4, Tailwind 4, Pinia, Zod, Vitest. Node 24, npm.
-
-## Project rules (override or add to the shared ones)
+## Project rules
 
 - Never commit campaign content (Catacombs of Despair names, NPCs, maps, the Howler grid) or anything from the data folder. The starter library (`starter/library/`) stays generic.
 - Page-only code lives in its page folder (`app/pages/<page>/components|composables|utils`, imported by path). Move it to `app/components|composables|utils` when a second page needs it. Code shared by app and server goes in `shared/`; game rules in `shared/utils`.
