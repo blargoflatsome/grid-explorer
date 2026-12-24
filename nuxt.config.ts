@@ -16,7 +16,13 @@ export default defineNuxtConfig({
 
   // Page folders may hold their own components/, composables/ and utils/.
   // Keep Nuxt from turning those files into routes.
-  ignore: ['**/pages/**/components/**', '**/pages/**/composables/**', '**/pages/**/utils/**'],
+  // Claude's worktrees have their own node_modules; watching those can use gigabytes of memory in dev.
+  ignore: [
+    '.claude',
+    '**/pages/**/components/**',
+    '**/pages/**/composables/**',
+    '**/pages/**/utils/**',
+  ],
 
   typescript: { strict: true },
 
