@@ -5,18 +5,31 @@
   /* Serif text throughout, as in the parchment look of the spec. */
   --font-sans: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
 
-  /* A soft, muted gold for the primary color, gentler than Tailwind's amber. */
-  --color-gold-50: #faf7ef;
-  --color-gold-100: #f2ebd8;
-  --color-gold-200: #e4d5af;
-  --color-gold-300: #d3bc86;
-  --color-gold-400: #c2a465;
-  --color-gold-500: #ad8d4f;
-  --color-gold-600: #937440;
-  --color-gold-700: #765c35;
-  --color-gold-800: #5f4a2e;
-  --color-gold-900: #4e3e28;
-  --color-gold-950: #2c2216;
+  /* A cool blue-gray neutral. 900 (#14181d) is the dark mode background. */
+  --color-ink-50: #f4f6f8;
+  --color-ink-100: #e7ebef;
+  --color-ink-200: #cfd6de;
+  --color-ink-300: #aab4c0;
+  --color-ink-400: #8e9aa8;
+  --color-ink-500: #626e7b;
+  --color-ink-600: #4f5964;
+  --color-ink-700: #39424c;
+  --color-ink-800: #262d36;
+  --color-ink-900: #14181d;
+  --color-ink-950: #0b0e11;
+
+  /* A warm brass for the primary color, to stand out against the cool neutral. */
+  --color-gold-50: #fdf8ec;
+  --color-gold-100: #f9edcc;
+  --color-gold-200: #f2d995;
+  --color-gold-300: #e8c264;
+  --color-gold-400: #ddae45;
+  --color-gold-500: #c9952f;
+  --color-gold-600: #a67826;
+  --color-gold-700: #845e22;
+  --color-gold-800: #6b4c22;
+  --color-gold-900: #5a4020;
+  --color-gold-950: #33230f;
 }
 
 /* In light mode use a darker shade so white text on buttons and gold text on white pass AA. */
@@ -26,4 +39,6 @@
 
 .dark {
   --ui-primary: var(--ui-color-primary-400);
+  /* The header and side panel sit a small step above the page. */
+  --ui-bg-muted: #1b2027;
 }

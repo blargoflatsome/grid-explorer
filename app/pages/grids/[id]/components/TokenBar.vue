@@ -1,6 +1,6 @@
 <template>
-  <section aria-labelledby="token-bar-heading" class="mb-4 flex flex-wrap items-center gap-2">
-    <h2 id="token-bar-heading" class="mr-1 font-semibold">Tokens</h2>
+  <section aria-labelledby="token-bar-heading" class="flex flex-wrap items-center gap-2">
+    <h2 id="token-bar-heading" class="text-muted mr-1 text-sm font-semibold">Tokens</h2>
     <p v-if="!tokens.length" class="text-muted text-sm">None yet.</p>
     <ul v-else class="flex flex-wrap gap-2">
       <li v-for="t in tokens" :key="t.token.id">
@@ -11,11 +11,14 @@
           :aria-pressed="t.token.id === selectedId"
           @click="emit('select', t.token.id === selectedId ? undefined : t.token.id)"
         >
-          <TokenSwatch :letters="t.letters" :color="t.color" :text-color="t.textColor" />
+          <TokenSwatch
+            :letters="t.letters"
+            :icon="t.icon"
+            :color="t.color"
+            :text-color="t.textColor"
+          />
           {{ t.name }}
-          <span class="text-muted"
-            >({{ t.token.square }}<template v-if="t.token.hidden">, hidden</template>)</span
-          >
+          <span class="text-muted">({{ t.token.square }})</span>
         </UButton>
       </li>
     </ul>
@@ -71,9 +74,8 @@ const addItems = computed<DropdownMenuItem[][]>(() => {
     library.monsters.map((type) => {
       const count = placedCount(type.id)
       return {
-        label: `${type.name} (${count} of ${type.maxCount} placed)`,
+        label: count ? `${type.name} (${count} placed)` : type.name,
         icon: 'i-lucide-paw-print',
-        disabled: count >= type.maxCount,
         onSelect: () => placed(gridStore.placeMonster(type.id, props.targetSquare)),
       }
     }),

@@ -1,22 +1,38 @@
 <template>
-  <section v-if="shown && grid" aria-labelledby="token-panel-heading" class="space-y-6">
+  <section v-if="shown && grid" aria-labelledby="token-panel-heading" class="space-y-4">
     <header class="flex items-start justify-between gap-2">
       <div class="flex items-center gap-2">
-        <TokenSwatch :letters="shown.letters" :color="shown.color" :text-color="shown.textColor" />
+        <TokenSwatch
+          :letters="shown.letters"
+          :icon="shown.icon"
+          :color="shown.color"
+          :text-color="shown.textColor"
+        />
         <div>
           <h2 id="token-panel-heading" class="text-2xl font-semibold">{{ shown.name }}</h2>
           <p class="text-muted text-sm">
-            On {{ token.square }}<template v-if="token.hidden"> · hidden from the grid</template>
+            On {{ token.square
+            }}<template v-if="token.trail.length"> · trail of {{ token.trail.length }}</template>
           </p>
         </div>
       </div>
-      <UButton
-        icon="i-lucide-x"
-        color="neutral"
-        variant="ghost"
-        :aria-label="`Close ${shown.name}`"
-        @click="emit('close')"
-      />
+      <div class="flex">
+        <UDropdownMenu :items="menuItems">
+          <UButton
+            icon="i-lucide-ellipsis-vertical"
+            color="neutral"
+            variant="ghost"
+            :aria-label="`More for ${shown.name}`"
+          />
+        </UDropdownMenu>
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          :aria-label="`Close ${shown.name}`"
+          @click="emit('close')"
+        />
+      </div>
     </header>
 
     <div class="space-y-2">
@@ -39,71 +55,11 @@
 
     <p v-if="token.plannedMove" class="flex flex-wrap items-center gap-2">
       <span
-        >Next move planned: <strong>{{ token.plannedMove }}</strong>.</span
+        >Moves to <strong>{{ token.plannedMove }}</strong> when the clock moves on.</span
       >
       <UButton size="sm" color="neutral" variant="outline" @click="moveToPlan">Move there</UButton>
       <UButton size="sm" color="neutral" variant="ghost" @click="clearPlan">Clear plan</UButton>
     </p>
-
-    <USwitch
-      :model-value="token.hidden"
-      label="Hide from the grid"
-      description="It stays in the token list and keeps its place."
-      @update:model-value="setHidden"
-    />
-
-    <section aria-labelledby="token-party-heading" class="space-y-2">
-      <h3 id="token-party-heading" class="text-lg font-semibold">
-        {{ token.kind === 'party' ? 'Others from the party' : 'From the party' }}
-      </h3>
-      <p v-if="!party" class="text-muted text-sm">The party isn't on this grid.</p>
-      <p v-else-if="token.kind !== 'party'">{{ describeOffset(party.square, token.square) }}.</p>
-      <p v-else-if="!others.length" class="text-muted text-sm">No other tokens.</p>
-      <ul v-else class="space-y-1 text-sm">
-        <li v-for="other in others" :key="other.token.id">
-          {{ other.name }}: {{ describeOffset(token.square, other.token.square) }}
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="token.kind !== 'party'" aria-labelledby="token-trail-heading" class="space-y-2">
-      <h3 id="token-trail-heading" class="text-lg font-semibold">Trail</h3>
-      <p v-if="!token.trail.length" class="text-muted text-sm">
-        {{ leavesTrail ? 'No trail yet. Each move adds the square it left.' : 'No trail.' }}
-      </p>
-      <template v-else>
-        <ol class="space-y-1 text-sm">
-          <li
-            v-for="(step, index) in token.trail"
-            :key="`${step.square}-${index}`"
-            class="flex items-center justify-between gap-2"
-          >
-            <span>{{ step.square }} · {{ ageText(step.step) }}</span>
-            <UButton
-              icon="i-lucide-x"
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              :aria-label="`Remove trail step ${index + 1}, ${step.square}`"
-              @click="removeTrailStep(index)"
-            />
-          </li>
-        </ol>
-        <UButton size="sm" color="neutral" variant="outline" @click="clearTrail">
-          Clear trail
-        </UButton>
-      </template>
-    </section>
-
-    <section aria-labelledby="token-history-heading" class="space-y-2">
-      <h3 id="token-history-heading" class="text-lg font-semibold">Moves</h3>
-      <p v-if="!token.history.length" class="text-muted text-sm">No moves yet.</p>
-      <ol v-else class="space-y-1 text-sm">
-        <li v-for="(move, index) in recentMoves" :key="index">
-          {{ stepName(move.step, grid.clock.unit) }}: {{ move.from }} → {{ move.to }}
-        </li>
-      </ol>
-    </section>
 
     <TimedEventList
       :targets="eventTargets"
@@ -111,36 +67,31 @@
       heading-id="token-events-heading"
     />
 
-    <UForm
+    <PanelSection
       v-if="mode === 'edit' && token.kind === 'custom'"
-      :schema="customTokenSchema"
-      :state="custom"
-      class="space-y-3"
-      @submit="saveCustom"
+      title="Token details"
+      heading-id="token-details-heading"
     >
-      <h3 class="text-lg font-semibold">Token details</h3>
-      <CustomTokenFields v-model="custom" />
-      <UButton type="submit" size="sm" color="neutral" variant="outline">Save details</UButton>
-    </UForm>
-
-    <UButton icon="i-lucide-trash-2" color="error" variant="outline" @click="remove">
-      Remove token
-    </UButton>
+      <UForm :schema="customTokenSchema" :state="custom" class="space-y-3" @submit="saveCustom">
+        <CustomTokenFields v-model="custom" />
+        <UButton type="submit" size="sm" color="neutral" variant="outline">Save details</UButton>
+      </UForm>
+    </PanelSection>
   </section>
 </template>
 
 <script setup lang="ts">
-import type { FormSubmitEvent } from '@nuxt/ui'
+import type { DropdownMenuItem, FormSubmitEvent } from '@nuxt/ui'
 import {
   customTokenSchema,
   type CustomToken,
   type TimedEventTarget,
   type Token,
 } from '#shared/schemas/grid'
-import { countUnits, singularUnit, stepName } from '#shared/utils/clock'
-import { describeOffset, partyToken } from '#shared/utils/tokens'
+import { singularUnit } from '#shared/utils/clock'
 import { useTokens } from '../composables/useTokens'
 import CustomTokenFields from './CustomTokenFields.vue'
+import PanelSection from './PanelSection.vue'
 import TimedEventList from './TimedEventList.vue'
 import TokenSwatch from './TokenSwatch.vue'
 
@@ -152,21 +103,12 @@ const emit = defineEmits<{ close: [] }>()
 const action = defineModel<TokenAction>('action', { required: true })
 
 const gridStore = useGridStore()
-const library = useLibraryStore()
-const { tokens, tokenById } = useTokens()
+const { tokenById } = useTokens()
 
 const grid = computed(() => gridStore.grid)
 const shown = computed(() => tokenById.value.get(props.tokenId))
 const token = computed(() => shown.value!.token)
-const party = computed(() => partyToken(grid.value?.tokens ?? []))
-const others = computed(() => tokens.value.filter((t) => t.token.kind !== 'party'))
-const leavesTrail = computed(
-  () =>
-    token.value.kind === 'monster' &&
-    library.monsterById.get(token.value.typeId ?? '')?.leavesTrail,
-)
 const eventTargets = computed<TimedEventTarget[]>(() => [{ kind: 'token', tokenId: props.tokenId }])
-const recentMoves = computed(() => [...token.value.history].reverse().slice(0, 8))
 
 const actionOptions = computed(() => [
   { value: 'move' as const, label: 'Move', icon: 'i-lucide-move' },
@@ -188,7 +130,7 @@ const actionHelp = computed(() => {
   const unit = grid.value?.clock.unit ?? 'hours'
   switch (action.value) {
     case 'plan':
-      return 'Click the square it will move to next. It shows faintly on the grid.'
+      return 'Click the square it moves to next. It moves there when the clock moves on (+1).'
     case 'trail':
       return `Click squares in order, oldest first. The last one is 1 ${singularUnit(unit)} old, and each one before it a step older.`
     default:
@@ -196,18 +138,10 @@ const actionHelp = computed(() => {
   }
 })
 
-function ageText(step: number): string {
-  const age = (grid.value?.clock.current ?? 0) - step
-  return `${countUnits(age, grid.value?.clock.unit ?? 'hours')} old`
-}
-
 const update = (change: (t: Token) => Token) => gridStore.updateToken(props.tokenId, change)
 
-const setHidden = (hidden: boolean) => update((t) => ({ ...t, hidden }))
 const clearPlan = () => update((t) => ({ ...t, plannedMove: undefined }))
 const clearTrail = () => update((t) => ({ ...t, trail: [] }))
-const removeTrailStep = (index: number) =>
-  update((t) => ({ ...t, trail: t.trail.filter((_, i) => i !== index) }))
 
 function moveToPlan(): void {
   if (token.value.plannedMove) gridStore.moveToken(props.tokenId, token.value.plannedMove)
@@ -217,6 +151,14 @@ function remove(): void {
   gridStore.removeToken(props.tokenId)
   emit('close')
 }
+
+/** Undo brings back a cleared trail or a removed token, so neither needs a confirm. */
+const menuItems = computed<DropdownMenuItem[]>(() => [
+  ...(token.value.trail.length
+    ? [{ label: 'Clear trail', icon: 'i-lucide-eraser', onSelect: clearTrail }]
+    : []),
+  { label: 'Remove token', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: remove },
+])
 
 // One-off tokens can be renamed and recolored in Edit mode.
 const custom = ref<CustomToken>({ name: '', letters: '', color: '#000000' })

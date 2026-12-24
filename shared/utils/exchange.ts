@@ -3,6 +3,7 @@ import type { Grid } from '../schemas/grid'
 import {
   LIBRARY_FILE_VERSION,
   libraryExportSchema,
+  upgradeLibraryFile,
   type LibraryExport,
   type LibraryFile,
   type LibraryKind,
@@ -27,7 +28,7 @@ export function libraryExport<K extends LibraryKind>(
 export function parseLibraryExport(
   raw: unknown,
 ): { ok: true; file: LibraryExport } | { ok: false; error: string } {
-  const parsed = libraryExportSchema.safeParse(raw)
+  const parsed = libraryExportSchema.safeParse(upgradeLibraryFile(raw))
   if (parsed.success) return { ok: true, file: parsed.data }
   const kind =
     raw && typeof raw === 'object' && 'kind' in raw ? String((raw as { kind: unknown }).kind) : ''

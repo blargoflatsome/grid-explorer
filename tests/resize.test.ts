@@ -98,9 +98,7 @@ describe('resizeTimedEvents', () => {
 
 describe('resizeLog', () => {
   it('moves logged positions with their squares', () => {
-    const log = [
-      { step: 0, rolls: [], positions: [{ tokenId: 'p', name: 'P', square: 'A1', hidden: false }] },
-    ]
+    const log = [{ step: 0, rolls: [], positions: [{ tokenId: 'p', name: 'P', square: 'A1' }] }]
     expect(resizeLog(log, { columns: 3, rows: 3 }, 'top', 1)[0]?.positions[0]?.square).toBe('A2')
     expect(resizeLog(log, { columns: 3, rows: 3 }, 'left', -1)[0]?.positions).toEqual([])
   })

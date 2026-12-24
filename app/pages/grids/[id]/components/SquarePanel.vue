@@ -1,5 +1,5 @@
 <template>
-  <section :aria-labelledby="headingId" class="space-y-6">
+  <section :aria-labelledby="headingId" class="space-y-4">
     <header class="flex items-start justify-between gap-2">
       <div>
         <h2 :id="headingId" class="text-2xl font-semibold">Square {{ label }}</h2>

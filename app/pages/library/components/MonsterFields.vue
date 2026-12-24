@@ -11,18 +11,34 @@
         <ColorInput v-model="monster.color" label="Color" />
       </UFormField>
     </div>
-    <div class="grid grid-cols-2 gap-3">
-      <UFormField label="Most copies on a grid" name="maxCount">
-        <UInputNumber v-model="monster.maxCount" :min="1" :max="99" class="w-full" />
-      </UFormField>
-      <UFormField
-        label="Next to it within"
-        name="nearDistance"
-        help="Squares away, diagonals count."
-      >
-        <UInputNumber v-model="monster.nearDistance" :min="1" :max="10" class="w-full" />
-      </UFormField>
-    </div>
+    <fieldset>
+      <legend class="mb-1 text-sm font-medium">Icon</legend>
+      <p class="text-muted mb-2 text-sm">Shown on its tokens in place of the letters.</p>
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          v-for="option in iconOptions"
+          :key="option.id ?? 'letters'"
+          :color="monster.icon === option.id ? 'primary' : 'neutral'"
+          :variant="monster.icon === option.id ? 'solid' : 'outline'"
+          :aria-pressed="monster.icon === option.id"
+          :aria-label="option.label"
+          :title="option.label"
+          class="size-11 justify-center"
+          @click="monster.icon = option.id"
+        >
+          <MonsterIcon v-if="option.id" :id="option.id" :size="22" />
+          <span v-else class="text-sm font-bold">{{ monster.letters || 'Abc' }}</span>
+        </UButton>
+      </div>
+    </fieldset>
+    <UFormField
+      label="Tracking range"
+      name="nearDistance"
+      help="A tracking check this many squares away or closer gets its “Next to the monster” clues. Diagonals count."
+      class="max-w-xs"
+    >
+      <UInputNumber v-model="monster.nearDistance" :min="1" :max="10" class="w-full" />
+    </UFormField>
     <UCheckbox
       v-model="monster.leavesTrail"
       label="Leaves a trail"
@@ -72,9 +88,15 @@
 
 <script setup lang="ts">
 import type { MonsterType } from '#shared/schemas/library'
+import { MONSTER_ICONS } from '#shared/utils/monster-icons'
 
 /** The fields of a monster or NPC type, with its clue text. Used inside a UForm. */
 const monster = defineModel<MonsterType>({ required: true })
+
+const iconOptions = [
+  { id: undefined, label: 'Letters, no icon' },
+  ...MONSTER_ICONS.map((icon) => ({ id: icon.id, label: icon.label })),
+]
 
 const SITUATIONS = [
   { key: 'onSquare', label: 'Monster on this square' },

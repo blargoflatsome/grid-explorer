@@ -7,6 +7,8 @@ export interface TokenLook {
   name: string
   letters: string
   color: string
+  /** A monster type's icon, shown in place of the letters. */
+  icon?: string
 }
 
 export const PARTY_LOOK: TokenLook = { name: 'Party', letters: 'P', color: '#f2ead3' }
@@ -19,7 +21,12 @@ export function tokenLook(token: Token, types: ReadonlyMap<string, MonsterType>)
     const type = token.typeId ? types.get(token.typeId) : undefined
     const n = token.number ?? 1
     return type
-      ? { name: `${type.name} ${n}`, letters: `${type.letters}${n}`, color: type.color }
+      ? {
+          name: `${type.name} ${n}`,
+          letters: `${type.letters}${n}`,
+          color: type.color,
+          icon: type.icon,
+        }
       : { name: `Unknown monster ${n}`, letters: `?${n}`, color: UNKNOWN_COLOR }
   }
   return {
@@ -34,15 +41,12 @@ export function partyToken(tokens: readonly Token[]): Token | undefined {
   return tokens.find((t) => t.id === PARTY_TOKEN_ID)
 }
 
-/** The lowest free copy number for a monster type, or undefined if all copies are placed. */
-export function nextMonsterNumber(
-  tokens: readonly Token[],
-  typeId: string,
-  maxCount: number,
-): number | undefined {
+/** The lowest free copy number for a monster type. There is no limit to how many are placed. */
+export function nextMonsterNumber(tokens: readonly Token[], typeId: string): number {
   const used = new Set(tokens.filter((t) => t.typeId === typeId).map((t) => t.number))
-  for (let n = 1; n <= maxCount; n++) if (!used.has(n)) return n
-  return undefined
+  let n = 1
+  while (used.has(n)) n++
+  return n
 }
 
 /** Squares between two squares, where a diagonal step counts as one. */
@@ -99,6 +103,22 @@ export function moveToken(token: Token, to: string, step: number, leavesTrail: b
     trail: leavesTrail ? [...token.trail, { square: token.square, step }] : token.trail,
     plannedMove: token.plannedMove === to ? undefined : token.plannedMove,
   }
+}
+
+/**
+ * Moves every token with a planned move to its planned square, stamped with the given clock
+ * step, and clears the plans. Used when the clock moves on.
+ */
+export function applyPlannedMoves(
+  tokens: readonly Token[],
+  step: number,
+  leavesTrail: (token: Token) => boolean,
+): Token[] {
+  return tokens.map((t) =>
+    t.plannedMove
+      ? { ...moveToken(t, t.plannedMove, step, leavesTrail(t)), plannedMove: undefined }
+      : t,
+  )
 }
 
 /**

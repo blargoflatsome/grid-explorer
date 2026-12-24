@@ -1,7 +1,5 @@
 <template>
-  <section aria-labelledby="square-encounters-heading" class="space-y-4">
-    <h3 id="square-encounters-heading" class="text-lg font-semibold">Encounters</h3>
-
+  <PanelSection title="Encounters" heading-id="square-encounters-heading" :badge="count">
     <UFormField
       label="Story options"
       help="In Run mode you pick which one happens. The app never picks for you."
@@ -43,13 +41,14 @@
         <USelect v-model="tableWhen" :items="whenItems" class="w-full" />
       </UFormField>
     </div>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
 import type { EncounterWhen } from '#shared/schemas/grid'
 import { useSquareMenus } from '../composables/useSquareMenus'
 import { WHEN_LABELS } from '../utils/labels'
+import PanelSection from './PanelSection.vue'
 
 const props = defineProps<{ label: string }>()
 
@@ -90,6 +89,10 @@ const chosen = computed(() =>
       description: encounter?.description,
     }
   }),
+)
+
+const count = computed(
+  () => (square.value.encounters?.length ?? 0) + (square.value.encounterTable ? 1 : 0),
 )
 
 function setEncounterWhen(encounterId: string, value: string): void {

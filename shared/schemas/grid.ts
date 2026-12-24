@@ -4,7 +4,7 @@ import { colorSchema, encounterTableSchema, linkSchema } from './library'
 
 // One grid file: grids/<id>.json in the data folder.
 // Bump the version and add an upgrade step when the format changes.
-export const GRID_FILE_VERSION = 2
+export const GRID_FILE_VERSION = 3
 
 /**
  * Upgrades an older grid file to the current version, one step at a time, before gridSchema
@@ -15,6 +15,8 @@ export function upgradeGridFile(raw: unknown): unknown {
   let file = raw as Record<string, unknown>
   // 1 → 2: Run mode and everything after it. The new fields have defaults.
   if (file.version === 1) file = { ...file, version: 2 }
+  // 2 → 3: tokens can no longer be hidden. Hidden tokens show again; the old field is dropped.
+  if (file.version === 2) file = { ...file, version: 3 }
   return file
 }
 
@@ -135,7 +137,6 @@ export const loggedPositionSchema = z.object({
   tokenId: z.string().min(1),
   name: z.string(),
   square: squareKeySchema,
-  hidden: z.boolean().default(false),
 })
 
 /** The session log: one entry per finished clock step, oldest first. */
@@ -174,12 +175,11 @@ export const tokenSchema = z.object({
   letters: z.string().trim().min(1).max(3).optional(),
   color: colorSchema.optional(),
   square: squareKeySchema,
-  hidden: z.boolean().default(false),
   /** Every move, oldest first. */
   history: z.array(moveSchema).default([]),
   /** Squares left behind, oldest first. Only for types that leave a trail, or laid by hand. */
   trail: z.array(trailStepSchema).default([]),
-  /** Where the token will move next, shown faintly on the grid. */
+  /** Where the token moves when the clock next moves on, shown faintly on the grid. */
   plannedMove: squareKeySchema.optional(),
 })
 

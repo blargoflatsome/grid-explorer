@@ -1,12 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "items": [
     {
       "id": "wolf",
       "name": "Wolf",
       "letters": "W",
       "color": "#6b6b6b",
-      "maxCount": 4,
       "leavesTrail": true,
       "nearDistance": 1,
       "clues": {

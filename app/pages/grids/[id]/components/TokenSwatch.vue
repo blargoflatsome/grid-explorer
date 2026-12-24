@@ -4,11 +4,12 @@
     :style="{ backgroundColor: color, color: textColor }"
     aria-hidden="true"
   >
-    {{ letters }}
+    <MonsterIcon v-if="icon" :id="icon" :size="15" />
+    <template v-else>{{ letters }}</template>
   </span>
 </template>
 
 <script setup lang="ts">
 /** A token's round marker, as drawn on the map, for lists and buttons. */
-defineProps<{ letters: string; color: string; textColor: string }>()
+defineProps<{ letters: string; icon?: string; color: string; textColor: string }>()
 </script>

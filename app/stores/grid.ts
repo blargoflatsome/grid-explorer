@@ -15,7 +15,13 @@ import {
 } from '#shared/schemas/grid'
 import { resizeLines } from '#shared/utils/lines'
 import { advanceClock, rewindClock, withClockSettings } from '#shared/utils/clock'
-import { moveToken as moved, nextMonsterNumber, stampTrail, tokenLook } from '#shared/utils/tokens'
+import {
+  applyPlannedMoves,
+  moveToken as moved,
+  nextMonsterNumber,
+  stampTrail,
+  tokenLook,
+} from '#shared/utils/tokens'
 import {
   resizeLog,
   resizeSquares,
@@ -208,8 +214,7 @@ export const useGridStore = defineStore('grid', () => {
     const g = grid.value
     const type = useLibraryStore().monsterById.get(typeId)
     if (!g || !type) return undefined
-    const number = nextMonsterNumber(g.tokens, typeId, type.maxCount)
-    if (!number) return undefined
+    const number = nextMonsterNumber(g.tokens, typeId)
     return addToken({ id: `${typeId}-${number}`, kind: 'monster', typeId, number, square })
   }
 
@@ -233,12 +238,13 @@ export const useGridStore = defineStore('grid', () => {
   }
 
   /** Moves a token, stamping the move (and its trail, if its type leaves one) with the clock. */
+  /** Whether a token's moves add to its trail: monsters whose type leaves one. */
+  const leavesTrail = (t: Token) =>
+    t.kind === 'monster' && Boolean(useLibraryStore().monsterById.get(t.typeId ?? '')?.leavesTrail)
+
   function moveToken(id: string, to: string): void {
     const g = grid.value
     if (!g) return
-    const leavesTrail = (t: Token) =>
-      t.kind === 'monster' &&
-      Boolean(useLibraryStore().monsterById.get(t.typeId ?? '')?.leavesTrail)
     updateToken(id, (t) => moved(t, to, g.clock.current, leavesTrail(t)))
   }
 
@@ -268,7 +274,12 @@ export const useGridStore = defineStore('grid', () => {
    * Steps the clock one on (logging the step it leaves) or one back (undoing token moves made
    * at the step it leaves). Returns false at either end.
    */
-  function stepClock(delta: 1 | -1): boolean {
+  /**
+   * Moves the clock a step. Going on, every token with a planned move makes it, stamped with
+   * the new step, so going back a step undoes it. Returns the ids of the tokens that moved,
+   * or false if the clock could not move.
+   */
+  function stepClock(delta: 1 | -1): string[] | false {
     const g = grid.value
     if (!g) return false
     const types = useLibraryStore().monsterById
@@ -276,8 +287,10 @@ export const useGridStore = defineStore('grid', () => {
     if (!next) return false
     record(g)
     Object.assign(g, next)
+    const moved = delta > 0 ? g.tokens.filter((t) => t.plannedMove).map((t) => t.id) : []
+    if (moved.length) g.tokens = applyPlannedMoves(g.tokens, g.clock.current, leavesTrail)
     scheduleSave()
-    return true
+    return moved
   }
 
   function setClockSettings(settings: Pick<Clock, 'unit' | 'length' | 'deadline'>): void {

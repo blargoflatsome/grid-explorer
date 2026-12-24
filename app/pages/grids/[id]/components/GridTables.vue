@@ -5,7 +5,6 @@
     description="Tables only this grid uses. They show next to the library’s tables on its squares."
     :ui="{ content: 'sm:max-w-5xl' }"
   >
-    <UButton icon="i-lucide-dices" color="neutral" variant="outline">Grid tables</UButton>
     <template #body>
       <ItemEditor
         :items="gridStore.grid?.encounterTables ?? []"
@@ -43,7 +42,7 @@ import { useEncounterTables } from '../composables/useEncounterTables'
 const gridStore = useGridStore()
 const library = useLibraryStore()
 const { tableChoices } = useEncounterTables()
-const open = ref(false)
+const open = defineModel<boolean>('open', { default: false })
 
 const tableItems = computed(() =>
   tableChoices.value.map((t) => ({

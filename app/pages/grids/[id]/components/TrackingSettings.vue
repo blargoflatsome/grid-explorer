@@ -1,16 +1,11 @@
 <template>
-  <UPopover v-if="editable" v-model:open="open">
-    <UButton icon="i-lucide-footprints" color="neutral" variant="outline">
-      Tracking DC {{ settings.dc }}
-    </UButton>
-    <template #content>
-      <UForm
-        :schema="trackingSettingsSchema"
-        :state="state"
-        class="w-72 space-y-3 p-4"
-        @submit="save"
-      >
-        <h2 class="text-lg font-semibold">Tracking check</h2>
+  <UModal
+    v-model:open="open"
+    title="Tracking check"
+    description="The DC for tracking checks on this grid, and how far below it counts as a near miss."
+  >
+    <template #body>
+      <UForm :schema="trackingSettingsSchema" :state="state" class="space-y-3" @submit="save">
         <div class="grid grid-cols-2 gap-3">
           <UFormField label="DC" name="dc">
             <UInputNumber v-model="state.dc" :min="1" :max="40" class="w-full" />
@@ -29,11 +24,7 @@
         </div>
       </UForm>
     </template>
-  </UPopover>
-  <p v-else class="text-muted flex items-center gap-1 text-sm">
-    <UIcon name="i-lucide-footprints" aria-hidden="true" />
-    Tracking DC {{ settings.dc }}
-  </p>
+  </UModal>
 </template>
 
 <script setup lang="ts">
@@ -41,10 +32,10 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { trackingSettingsSchema, type TrackingSettings } from '#shared/schemas/grid'
 import { tierRanges } from '#shared/utils/tracking'
 
-const props = defineProps<{ settings: TrackingSettings; editable: boolean }>()
+const props = defineProps<{ settings: TrackingSettings }>()
+const open = defineModel<boolean>('open', { default: false })
 
 const gridStore = useGridStore()
-const open = ref(false)
 const state = ref<TrackingSettings>({ ...props.settings })
 watch(open, (isOpen) => {
   if (isOpen) state.value = { ...props.settings }

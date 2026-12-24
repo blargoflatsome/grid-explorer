@@ -1,6 +1,10 @@
 <template>
-  <figure>
-    <p id="grid-map-help" class="text-muted mb-2 text-sm">
+  <figure class="mx-auto w-fit max-w-full">
+    <p
+      id="grid-map-help"
+      class="text-muted mb-2 text-sm"
+      :class="{ 'sr-only': !drawing && !painting && !tokenClicks }"
+    >
       <template v-if="drawing === 'add'">
         Click to add points; double-click or press Enter to end the line, Escape to drop it. Points
         snap to square centres and edges; hold Alt to place them freely. With the keyboard, press
@@ -245,28 +249,38 @@
           </template>
         </g>
 
-        <!-- Trails: a dashed outline in the token's color over a dark one, so it shows on any biome. -->
+        <!-- Trails: a footpath from the oldest square to the token, in the token's color over a
+        dark line, so it shows on any biome. Each square on it gets a footprint dot. -->
         <g aria-hidden="true" pointer-events="none">
-          <template v-for="mark in trailMarks" :key="mark.key">
-            <rect
-              :x="mark.x + mark.inset"
-              :y="mark.y + mark.inset"
-              :width="SQUARE - mark.inset * 2"
-              :height="SQUARE - mark.inset * 2"
+          <template v-for="trail in trailPaths" :key="trail.key">
+            <polyline
+              :points="trail.points"
               fill="none"
               stroke="#1c1917"
               stroke-opacity="0.7"
-              stroke-width="4.5"
+              stroke-width="5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-dasharray="1 7"
             />
-            <rect
-              :x="mark.x + mark.inset"
-              :y="mark.y + mark.inset"
-              :width="SQUARE - mark.inset * 2"
-              :height="SQUARE - mark.inset * 2"
+            <polyline
+              :points="trail.points"
               fill="none"
-              :stroke="mark.color"
-              stroke-width="2.5"
-              stroke-dasharray="6 3"
+              :stroke="trail.color"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-dasharray="1 7"
+            />
+            <circle
+              v-for="dot in trail.dots"
+              :key="dot.key"
+              :cx="dot.cx"
+              :cy="dot.cy"
+              r="3.5"
+              :fill="trail.color"
+              stroke="#1c1917"
+              stroke-width="1.5"
             />
           </template>
 
@@ -281,7 +295,16 @@
               stroke-width="1.5"
               stroke-dasharray="3 2"
             />
+            <MonsterIcon
+              v-if="mark.icon"
+              :id="mark.icon"
+              :size="13"
+              :x="mark.cx - 6.5"
+              :y="mark.cy - 6.5"
+              :style="{ color: mark.textColor }"
+            />
             <text
+              v-else
               :x="mark.cx"
               :y="mark.cy + 3.5"
               text-anchor="middle"
@@ -318,7 +341,37 @@
             stroke="#1c1917"
             :stroke-width="mark.selected ? 2.5 : 1.5"
           />
+          <template v-if="mark.icon">
+            <MonsterIcon
+              :id="mark.icon"
+              :size="13"
+              :x="mark.cx - 6.5"
+              :y="mark.cy - 6.5"
+              :style="{ color: mark.textColor }"
+            />
+            <!-- The copy number, so W1 and W2 can be told apart. -->
+            <circle
+              v-if="mark.number"
+              :cx="mark.cx + 8"
+              :cy="mark.cy + 7"
+              r="5"
+              fill="#ffffff"
+              stroke="#1c1917"
+              stroke-width="1"
+            />
+            <text
+              v-if="mark.number"
+              :x="mark.cx + 8"
+              :y="mark.cy + 9.5"
+              text-anchor="middle"
+              fill="#1c1917"
+              class="text-[7px] font-bold"
+            >
+              {{ mark.number }}
+            </text>
+          </template>
           <text
+            v-else
             :x="mark.cx"
             :y="mark.cy + 3.5"
             text-anchor="middle"
@@ -429,7 +482,6 @@ const TOKEN_SLOTS = 3
 const tokensBySquare = computed(() => {
   const map = new Map<string, ShownToken[]>()
   for (const t of props.tokens) {
-    if (t.token.hidden) continue
     map.set(t.token.square, [...(map.get(t.token.square) ?? []), t])
   }
   return map
@@ -439,7 +491,6 @@ const tokensBySquare = computed(() => {
 const trailsBySquare = computed(() => {
   const map = new Map<string, { name: string; color: string; age: string }[]>()
   for (const t of props.tokens) {
-    if (t.token.hidden) continue
     for (const step of t.token.trail) {
       const age = countUnits(props.grid.clock.current - step.step, props.grid.clock.unit)
       map.set(step.square, [
@@ -537,6 +588,8 @@ interface TokenMark {
   color: string
   textColor: string
   letters: string
+  icon?: string
+  number?: number
   selected: boolean
 }
 
@@ -555,6 +608,8 @@ const tokenMarks = computed(() => {
         color: t.color,
         textColor: t.textColor,
         letters: t.letters,
+        icon: t.icon,
+        number: t.token.number,
         selected: t.token.id === props.selectedTokenId,
       })
     })
@@ -573,25 +628,35 @@ const tokenMarks = computed(() => {
   return marks
 })
 
-const trailMarks = computed(() =>
-  [...trailsBySquare.value].flatMap(([label, steps]) => {
-    const square = parseSquareLabel(label)
-    if (!square) return []
-    // Several trails on one square nest inside each other.
-    return steps.slice(0, 3).map((step, i) => ({
-      key: `${label}-${i}`,
-      x: GUTTER + square.column * SQUARE,
-      y: GUTTER + square.row * SQUARE,
-      inset: 5 + i * 5,
-      color: step.color,
-    }))
+/** A trail's path: through each trail square's centre, oldest first, then to the token. */
+const trailPaths = computed(() =>
+  props.tokens.flatMap((t, index) => {
+    if (!t.token.trail.length) return []
+    // Trails through the same squares sit a little apart so each one shows.
+    const shift = ((index % 3) - 1) * 4
+    const centre = (label: string) => {
+      const square = parseSquareLabel(label)
+      return square
+        ? {
+            cx: GUTTER + square.column * SQUARE + SQUARE / 2 + shift,
+            cy: GUTTER + square.row * SQUARE + SQUARE / 2 + shift,
+          }
+        : undefined
+    }
+    const dots = t.token.trail.flatMap((step, i) => {
+      const c = centre(step.square)
+      return c ? [{ key: `${step.square}-${i}`, ...c }] : []
+    })
+    const end = centre(t.token.square)
+    const points = [...dots, ...(end ? [end] : [])].map((p) => `${p.cx},${p.cy}`).join(' ')
+    return [{ key: t.token.id, color: t.color, points, dots }]
   }),
 )
 
 const plannedMarks = computed(() =>
   props.tokens.flatMap((t) => {
     const to = t.token.plannedMove
-    if (!to || t.token.hidden) return []
+    if (!to) return []
     const slot = Math.min(tokensBySquare.value.get(to)?.length ?? 0, TOKEN_SLOTS - 1)
     const centre = slotCentre(to, slot)
     if (!centre) return []

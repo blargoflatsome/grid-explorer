@@ -6,6 +6,7 @@ import {
   compassDirection,
   describeOffset,
   moveToken,
+  applyPlannedMoves,
   nextMonsterNumber,
   partyToken,
   PARTY_LOOK,
@@ -61,9 +62,8 @@ describe('partyToken and nextMonsterNumber', () => {
   })
 
   it('gives the lowest free number, or undefined at the limit', () => {
-    expect(nextMonsterNumber(tokens, 'wolf', 4)).toBe(2)
-    expect(nextMonsterNumber(tokens, 'wolf', 1)).toBeUndefined()
-    expect(nextMonsterNumber(tokens, 'bear', 1)).toBe(1)
+    expect(nextMonsterNumber(tokens, 'wolf')).toBe(2)
+    expect(nextMonsterNumber(tokens, 'bear')).toBe(1)
   })
 })
 
@@ -156,5 +156,29 @@ describe('resizing tokens', () => {
       trail: [{ square: 'A2', step: 1 }],
       plannedMove: undefined,
     })
+  })
+})
+
+describe('applyPlannedMoves', () => {
+  it('moves tokens with a plan, stamped with the step, and clears the plans', () => {
+    const wolf = token({ id: 'w', kind: 'monster', typeId: 'wolf', number: 1, square: 'B2' })
+    const tokens = [
+      { ...wolf, plannedMove: 'C3' },
+      token({ id: 'party', kind: 'party', square: 'A1' }),
+    ]
+    const [moved, party] = applyPlannedMoves(tokens, 4, () => true)
+    expect(moved).toMatchObject({
+      square: 'C3',
+      plannedMove: undefined,
+      history: [{ from: 'B2', to: 'C3', step: 4 }],
+      trail: [{ square: 'B2', step: 4 }],
+    })
+    expect(party).toBe(tokens[1])
+  })
+
+  it('clears a plan for the square the token is already on', () => {
+    const wolf = token({ id: 'w', kind: 'monster', square: 'B2', plannedMove: 'B2' })
+    const [moved] = applyPlannedMoves([wolf], 1, () => false)
+    expect(moved).toMatchObject({ square: 'B2', plannedMove: undefined, history: [] })
   })
 })

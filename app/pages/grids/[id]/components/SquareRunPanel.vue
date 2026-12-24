@@ -1,5 +1,5 @@
 <template>
-  <section :aria-labelledby="headingId" class="space-y-6">
+  <section :aria-labelledby="headingId" class="space-y-4">
     <header class="flex items-start justify-between gap-2">
       <div>
         <h2 :id="headingId" class="text-2xl font-semibold">
@@ -42,18 +42,22 @@
       </div>
     </section>
 
-    <section v-if="square.writeUp" aria-labelledby="run-writeup-heading" class="space-y-2">
-      <h3 id="run-writeup-heading" class="text-lg font-semibold">Write-up</h3>
-      <p class="whitespace-pre-line">{{ square.writeUp }}</p>
-    </section>
-
-    <section
-      v-if="storyOptions.length || table"
-      aria-labelledby="run-encounters-heading"
-      class="space-y-3"
+    <PanelSection
+      v-if="square.writeUp"
+      title="Write-up"
+      heading-id="run-writeup-heading"
+      default-open
     >
-      <h3 id="run-encounters-heading" class="text-lg font-semibold">Encounters</h3>
+      <p class="whitespace-pre-line">{{ square.writeUp }}</p>
+    </PanelSection>
 
+    <PanelSection
+      v-if="storyOptions.length || table"
+      title="Encounters"
+      heading-id="run-encounters-heading"
+      :badge="storyOptions.length + (table ? 1 : 0)"
+      default-open
+    >
       <template v-if="storyOptions.length">
         <p class="text-muted text-sm">Story options. Pick the one that happens.</p>
         <ul class="space-y-2">
@@ -97,7 +101,7 @@
           Roll on {{ table.name }}
         </UButton>
       </div>
-    </section>
+    </PanelSection>
 
     <!-- The latest roll on this square, read out when it changes. -->
     <div role="status" aria-live="polite">
@@ -116,21 +120,20 @@
         variant="outline"
         size="sm"
         class="mt-2"
-        :disabled="!canPlaceMonster"
         @click="placeRolledMonster"
       >
-        {{
-          canPlaceMonster
-            ? `Place ${rolledMonster.name} on ${label}`
-            : `All ${rolledMonster.name} tokens are placed`
-        }}
+        Place {{ rolledMonster.name }} on {{ label }}
       </UButton>
     </div>
 
     <SquareTracking :label="label" :editable="false" heading-id="run-tracking-heading" />
 
-    <section v-if="directions.length" aria-labelledby="run-directions-heading" class="space-y-3">
-      <h3 id="run-directions-heading" class="text-lg font-semibold">Exploring</h3>
+    <PanelSection
+      v-if="directions.length"
+      title="Exploring"
+      heading-id="run-directions-heading"
+      :badge="directions.length"
+    >
       <div v-for="direction in directions" :key="direction.label" class="space-y-1">
         <h4 class="font-semibold">{{ direction.label }}</h4>
         <dl class="space-y-1 text-sm">
@@ -140,7 +143,7 @@
           </div>
         </dl>
       </div>
-    </section>
+    </PanelSection>
 
     <TimedEventList
       v-if="hasEvents"
@@ -153,8 +156,12 @@
 
     <SquareNotes :label="label" />
 
-    <section v-if="square.links?.length" aria-labelledby="run-links-heading" class="space-y-2">
-      <h3 id="run-links-heading" class="text-lg font-semibold">Links</h3>
+    <PanelSection
+      v-if="square.links?.length"
+      title="Links"
+      heading-id="run-links-heading"
+      :badge="square.links.length"
+    >
       <ul class="space-y-1">
         <li v-for="link in square.links" :key="link.url">
           <ULink
@@ -169,16 +176,16 @@
           </ULink>
         </li>
       </ul>
-    </section>
+    </PanelSection>
   </section>
 </template>
 
 <script setup lang="ts">
 import { directionSchema, type EncounterWhen, type TimedEventTarget } from '#shared/schemas/grid'
+import PanelSection from './PanelSection.vue'
 import { timedEventIsFor } from '#shared/utils/clock'
 import { MARKERS } from '#shared/utils/markers'
 import { describeRoll, rollRule, rollTable } from '#shared/utils/rolls'
-import { nextMonsterNumber } from '#shared/utils/tokens'
 import { DIRECTION_LABELS, TIERS, WHEN_LABELS } from '../utils/labels'
 import { useEncounterTables } from '../composables/useEncounterTables'
 import SquareLines from './SquareLines.vue'
@@ -287,11 +294,6 @@ function rollEncounterTable(): void {
 const rolledMonster = computed(() =>
   lastRoll.value?.monsterTypeId ? library.monsterById.get(lastRoll.value.monsterTypeId) : undefined,
 )
-const canPlaceMonster = computed(() => {
-  const type = rolledMonster.value
-  return Boolean(type && nextMonsterNumber(gridStore.grid?.tokens ?? [], type.id, type.maxCount))
-})
-
 function placeRolledMonster(): void {
   if (rolledMonster.value) gridStore.placeMonster(rolledMonster.value.id, props.label)
 }

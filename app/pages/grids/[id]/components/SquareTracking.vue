@@ -1,6 +1,5 @@
 <template>
-  <section :aria-labelledby="headingId" class="space-y-3">
-    <h3 :id="headingId" class="text-lg font-semibold">Tracking</h3>
+  <PanelSection title="Tracking" :heading-id="headingId" :badge="blocks.length">
     <p class="text-muted text-sm">
       DC {{ settings.dc }}: success {{ ranges.success }}, near miss {{ ranges.nearMiss }}, failure
       {{ ranges.failure }}.
@@ -38,13 +37,14 @@
         />
       </UFormField>
     </details>
-  </section>
+  </PanelSection>
 </template>
 
 <script setup lang="ts">
 import { readTracking, tierRanges, trackedTypes, trackingClues } from '#shared/utils/tracking'
 import type { TrackingReading, TrackingTier } from '#shared/utils/tracking'
 import { TIERS } from '../utils/labels'
+import PanelSection from './PanelSection.vue'
 
 const props = defineProps<{ label: string; editable: boolean; headingId: string }>()
 

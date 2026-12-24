@@ -1,89 +1,87 @@
 <template>
-  <UContainer class="py-10">
-    <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-semibold">Grid Explorer</h1>
-        <p class="text-muted mt-1">Build and run travel and hunting grids.</p>
-      </div>
-      <div class="flex gap-2">
-        <ImportButton size="lg" @load="importGrid" @error="showImportError">
-          Import grid
-        </ImportButton>
-        <UButton icon="i-lucide-library" size="lg" color="neutral" variant="outline" to="/library">
-          Library
-        </UButton>
-        <UButton icon="i-lucide-plus" size="lg" @click="newGridOpen = true">New grid</UButton>
-      </div>
-    </header>
+  <div>
+    <AppHeader />
+    <UContainer class="py-8">
+      <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-highlighted text-3xl font-semibold">Grids</h1>
+          <p class="text-muted mt-1">Build and run travel and hunting grids.</p>
+        </div>
+        <div class="flex gap-2">
+          <ImportButton @load="importGrid" @error="showImportError">Import grid</ImportButton>
+          <UButton icon="i-lucide-plus" @click="newGridOpen = true">New grid</UButton>
+        </div>
+      </header>
 
-    <section aria-labelledby="grids-heading">
-      <h2 id="grids-heading" class="mb-3 text-xl font-semibold">Grids</h2>
+      <section aria-labelledby="grids-heading">
+        <h2 id="grids-heading" class="sr-only">Saved grids</h2>
 
-      <UAlert
-        v-if="error"
-        color="error"
-        variant="subtle"
-        title="The grid list could not be loaded"
-        :description="errorMessage(error)"
-        class="mb-4"
+        <UAlert
+          v-if="error"
+          color="error"
+          variant="subtle"
+          title="The grid list could not be loaded"
+          :description="errorMessage(error)"
+          class="mb-4"
+        />
+
+        <UAlert
+          v-if="data?.problems.length"
+          color="warning"
+          variant="subtle"
+          title="Some grid files could not be read"
+          class="mb-4"
+        >
+          <template #description>
+            <ul class="list-disc ps-5">
+              <li v-for="problem in data.problems" :key="problem.file">
+                <code>{{ problem.file }}</code>: {{ problem.message }}
+              </li>
+            </ul>
+          </template>
+        </UAlert>
+
+        <GridListTable
+          v-if="data?.grids.length"
+          :grids="data.grids"
+          @copy="(grid) => (copying = grid)"
+          @rename="(grid) => (renaming = grid)"
+          @export="exportGrid"
+          @delete="(grid) => (deleting = grid)"
+        />
+
+        <UAlert
+          v-else-if="data"
+          color="neutral"
+          variant="subtle"
+          title="No grids yet"
+          description="Make your first grid with the New grid button."
+        />
+      </section>
+
+      <NewGridModal v-model:open="newGridOpen" />
+
+      <GridNameModal
+        :grid="copying"
+        title="Copy grid"
+        submit-label="Copy"
+        :initial-name="copying ? `${copying.name} (copy)` : ''"
+        :save="copyGrid"
+        @close="copying = null"
       />
 
-      <UAlert
-        v-if="data?.problems.length"
-        color="warning"
-        variant="subtle"
-        title="Some grid files could not be read"
-        class="mb-4"
-      >
-        <template #description>
-          <ul class="list-disc ps-5">
-            <li v-for="problem in data.problems" :key="problem.file">
-              <code>{{ problem.file }}</code>: {{ problem.message }}
-            </li>
-          </ul>
-        </template>
-      </UAlert>
-
-      <GridListTable
-        v-if="data?.grids.length"
-        :grids="data.grids"
-        @copy="(grid) => (copying = grid)"
-        @rename="(grid) => (renaming = grid)"
-        @export="exportGrid"
-        @delete="(grid) => (deleting = grid)"
+      <GridNameModal
+        :grid="renaming"
+        title="Rename grid"
+        submit-label="Rename"
+        :initial-name="renaming?.name ?? ''"
+        :save="renameGrid"
+        @close="renaming = null"
       />
 
-      <UAlert
-        v-else-if="data"
-        color="neutral"
-        variant="subtle"
-        title="No grids yet"
-        description="Make your first grid with the New grid button."
-      />
-    </section>
-
-    <NewGridModal v-model:open="newGridOpen" />
-
-    <GridNameModal
-      :grid="copying"
-      title="Copy grid"
-      submit-label="Copy"
-      :initial-name="copying ? `${copying.name} (copy)` : ''"
-      :save="copyGrid"
-      @close="copying = null"
-    />
-
-    <GridNameModal
-      :grid="renaming"
-      title="Rename grid"
-      submit-label="Rename"
-      :initial-name="renaming?.name ?? ''"
-      :save="renameGrid"
-      @close="renaming = null"
-    />
-
-    <DeleteGridModal :grid="deleting" @deleted="onDeleted" @close="deleting = null" />
-  </UContainer>
+      <DeleteGridModal :grid="deleting" @deleted="onDeleted" @close="deleting = null" />
+    </UContainer>
+  </div>
 </template>
 
 <script setup lang="ts">
